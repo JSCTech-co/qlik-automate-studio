@@ -25,11 +25,11 @@ function showPlan(x){
  $('preview').append(card)}
  plan=x;$('plan').value=JSON.stringify(x,null,2);$('feedback').textContent=x.sheets.length+'개 시트 · 구성을 확인한 후 QVF를 생성하세요.';
 }
-function apply(p){if(p.rows)sourceMode(p.dbSource,p.script);resetPlan();if(p.rows)$('rows').value=JSON.stringify(p.rows,null,2);if(p.server&&p.server!==$('serverUrl').value){$('password').value='';$('serverUrl').value=p.server}table();if(p.plan)showPlan(p.plan);if(p.prompt)$('prompt').value=p.prompt}
+function apply(p){if(p.rows)sourceMode(p.dbSource,p.script);resetPlan();if(p.rows)$('rows').value=JSON.stringify(p.rows,null,2);if(p.server&&p.server!==$('serverUrl').value){$('password').value='';$('serverUrl').value=p.server;credentialStatus()}table();if(p.plan)showPlan(p.plan);if(p.prompt)$('prompt').value=p.prompt}
 async function loadSample(){apply({rows:(await (await fetch('sample.json')).json()).rows});message('예제 데이터를 불러왔습니다. 보고서 요청을 확인하세요.')}
 function config(){if(!plan)throw Error('먼저 GPT 설계안을 생성하거나 불러오세요.');plan.appName=$('appName').value.trim();return {plan,appName:plan.appName,sheetName:plan.sheets[0].name,server:$('serverUrl').value.trim(),prompt:$('prompt').value,...activeSource,rows:rows()}}
 $('rows').oninput=()=>{table();resetPlan()};$('prompt').oninput=resetPlan;
-$('sample').onclick=loadSample;$('authMode').onchange=()=>{$('cookieFields').hidden=$('authMode').value!=='cookie';$('ntlmFields').hidden=$('authMode').value!=='ntlm'};
+$('sample').onclick=()=>loadSample().then(() => $('dataStatus').textContent = '').catch(e=>dataError(e));$('authMode').onchange=()=>{$('cookieFields').hidden=$('authMode').value!=='cookie';$('ntlmFields').hidden=$('authMode').value!=='ntlm'};
 $('revise').onclick=()=>{try{showPlan(JSON.parse($('plan').value))}catch(e){message(e.message,true)}};
 $('analyze').onclick=async()=>{resetPlan();$('analyze').disabled=true;$('feedback').textContent='GPT가 구성을 설계하고 있습니다…';
 try{const input=$('rows').value,request=$('prompt').value;if(!request.trim())throw Error('보고서 요청을 입력하세요.');
@@ -54,23 +54,98 @@ $('upload').onchange=async e=>{if(busy||importBusy)return;try{
   message('엑셀 파일을 읽었습니다. 시트와 열 제목 행을 선택하세요.');
  }else{
   if(!/\.json$/i.test(file.name))throw Error('.xlsx, .xls 또는 .json 파일을 선택하세요.');
-  if(file.size>4e6)throw Error('JSON은 4MB 이하로 선택하세요.');const p=JSON.parse(await file.text());apply(Array.isArray(p)?{rows:p}:p);message('JSON을 불러왔습니다.');
+  if(file.size>4e6)throw Error('JSON은 4MB 이하로 선택하세요.');const p=JSON.parse(await file.text());apply(Array.isArray(p)?{rows:p}:p);message('JSON을 불러왔습니다.');$('dataStatus').textContent='';
  }
-}catch(e){message(e.message,true)}finally{importing(false);$('upload').value=''}};
+}catch(e){dataError(e)}finally{importing(false);$('upload').value=''}};
 $('importExcel').onclick=async()=>{if(busy||importBusy||!excelFile)return;try{
  importing(true);$('excelStatus').textContent='데이터를 읽고 있습니다…';
  const headerRow=Number($('excelHeader').value);if(!Number.isInteger(headerRow)||headerRow<1||headerRow>1000)throw Error('제목 행 번호는 1~1,000 사이 정수로 입력하세요.');
  const result=await excelRequest({sheet:$('excelSheet').value,headerRow});
  if(new TextEncoder().encode(JSON.stringify(result.rows)).length>3500000)throw Error('변환 데이터가 너무 큽니다. 엑셀의 행 또는 열을 줄여주세요.');
  apply({rows:result.rows});const text=`${result.sheet}: ${result.rows.length}행 · ${Object.keys(result.rows[0]).length}개 필드를 불러왔습니다. 새 데이터에 맞는 보고서를 요청하세요.`;
- $('excelStatus').textContent=text;message(text);
+ $('excelStatus').textContent=text;message(text);$('dataStatus').textContent='';
 }catch(e){$('excelStatus').textContent=e.message;message(e.message,true)}finally{importing(false)}};
 $('save').onclick=()=>{try{const blob=new Blob([JSON.stringify(config(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='qlik-report-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);message('인증 정보를 제외한 구성을 저장했습니다.')}catch(e){message(e.message,true)}};
 function setBusy(v){busy=v;$('run').disabled=v||importBusy||!token;$('importExcel').disabled=v||importBusy;$('run').textContent=v?'보고서를 생성하고 있습니다…':'QVF 생성 및 가져오기';for(const id of ['sample','analyze','upload'])$(id).disabled=v;}
-async function watch(id){let failures=0;while(true){try{const r=await fetch('/api/jobs/'+id);if(!r.ok)throw Error('작업 조회 실패');const j=await r.json();failures=0;$('progress').value=j.stage;$('logs').replaceChildren(...j.events.map(e=>{const d=document.createElement('div');d.textContent=e.time+'  '+e.message;return d}));document.querySelectorAll('.steps li').forEach((el,i)=>el.classList.toggle('current',i===Math.min(j.stage,4)));if(j.download){$('result').hidden=false;$('download').href=j.download;$('download').download='report.qvf'}$('openApp').hidden=j.status!=='done';$('appLink').hidden=j.status!=='done';$('copyLink').hidden=j.status!=='done';if(j.status==='done'){$('openApp').href=j.appUrl;$('appLink').value=j.appUrl;message(j.cleanupWarning || '완료했습니다. QVF 다운로드와 앱 조회가 가능합니다.');setBusy(false);return}if(j.status==='error'){message(j.error+(j.buildId?' 작업용 앱 ID: '+j.buildId:''),true);setBusy(false);return}}catch(e){if(++failures>=5){message('상태 조회가 끊겼습니다. 중복 실행하지 말고 연동 서버를 확인하세요. 작업 ID: '+id,true);return}}await new Promise(r=>setTimeout(r,1500))}}
-$('run').onclick=async()=>{if(busy)return;try{const p=config();p.authMode=$('authMode').value;p.username=$('username').value;p.password=$('password').value;p.cookie=$('cookie').value;p.rememberPassword=$('rememberPassword').checked;if(p.authMode==='ntlm'&&!p.password&&!p.rememberPassword)throw Error('비밀번호를 입력하세요.');if(p.authMode==='cookie'&&!p.cookie)throw Error('Qlik 세션 쿠키를 입력하세요.');if(!p.appName||!p.sheetName)throw Error('앱과 시트 이름을 입력하세요.');setBusy(true);$('result').hidden=true;$('logs').replaceChildren();$('progress').hidden=false;message('서버에 연결하고 있습니다.');const res=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':token},body:JSON.stringify(p)});const result=await res.json();if(!res.ok)throw Error(result.error);$('cookie').value='';await watch(result.id);await credentialStatus()}catch(e){message(e.message,true);setBusy(false)}};
+async function watch(id){let failures=0;while(true){try{const r=await fetch('/api/jobs/'+id);if(!r.ok)throw Error('작업 조회 실패');const j=await r.json();failures=0;$('progress').value=j.stage;$('logs').replaceChildren(...j.events.map(e=>{const d=document.createElement('div');d.textContent=e.time+'  '+e.message;return d}));if(j.download){$('result').hidden=false;$('download').href=j.download;$('download').download='report.qvf'}$('openApp').hidden=j.status!=='done';$('appLink').hidden=j.status!=='done';$('copyLink').hidden=j.status!=='done';if(j.status==='done'){$('openApp').href=j.appUrl;$('appLink').value=j.appUrl;message(j.cleanupWarning || '완료했습니다. QVF 다운로드와 앱 조회가 가능합니다.');setBusy(false);return}if(j.status==='error'){message(j.error+(j.buildId?' 작업용 앱 ID: '+j.buildId:''),true);setBusy(false);return}}catch(e){if(++failures>=5){message('상태 조회가 끊겼습니다. 중복 실행하지 말고 연동 서버를 확인하세요. 작업 ID: '+id,true);return}}await new Promise(r=>setTimeout(r,1500))}}
+$('run').onclick=async()=>{if(busy)return;markStage('execution');try{const p=config();p.authMode=$('authMode').value;p.username=$('username').value;p.password=$('password').value;p.cookie=$('cookie').value;p.rememberPassword=$('rememberPassword').checked;if(p.authMode==='ntlm'&&!p.password&&!p.rememberPassword)throw Error('비밀번호를 입력하세요.');if(p.authMode==='cookie'&&!p.cookie)throw Error('Qlik 세션 쿠키를 입력하세요.');if(!p.appName||!p.sheetName)throw Error('앱과 시트 이름을 입력하세요.');setBusy(true);$('result').hidden=true;$('logs').replaceChildren();$('progress').hidden=false;message('서버에 연결하고 있습니다.');const res=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':token},body:JSON.stringify(p)});const result=await res.json();if(!res.ok)throw Error(result.error);$('cookie').value='';await watch(result.id);await credentialStatus()}catch(e){message(e.message,true);setBusy(false)}};
 $('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText($('appLink').value);message('앱 경로를 복사했습니다.')}catch{$('appLink').select();message('주소를 선택했습니다. Ctrl+C로 복사하세요.')}};
-(async()=>{try{await loadSample();const r=await fetch('/api/bootstrap');if(!r.ok)throw Error();const boot=await r.json();token=boot.token;if(boot.hasApiKey)$('apiKey').placeholder='저장된 API 키 사용';$('connection').textContent='로컬 연동 준비됨';$('run').disabled=false;await credentialStatus();}catch{$('connection').textContent='연동 서버 필요';message('start.cmd로 실행한 뒤 http://127.0.0.1:8767에서 열어주세요.',true)}})();
+const studioUrl = 'http://127.0.0.1:8767/';
+const filePreview = location.protocol === 'file:';
+
+function probePreview() {
+  return new Promise(resolve => {
+    const image = new Image();
+    const timer = setTimeout(() => resolve(false), 4000);
+    image.onload = image.onerror = () => {
+      clearTimeout(timer);
+      resolve(image.naturalWidth > 0);
+    };
+    image.src = studioUrl + 'health.svg';
+  });
+}
+
+async function checkServer() {
+  if (filePreview) {
+    if (!await probePreview()) return false;
+    location.assign(studioUrl);
+    return true;
+  }
+  try {
+    const response = await fetch('/api/bootstrap', {
+      cache: 'no-store', signal: AbortSignal.timeout(4000)
+    });
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (typeof data.token !== 'string' || !data.token) throw Error();
+    const changed = token !== data.token;
+    token = data.token;
+    if (data.hasApiKey) $('apiKey').placeholder = '저장된 API 키 사용';
+    $('run').disabled = busy || importBusy;
+    $('connection').textContent = '로컬 서버 정상 · ' + new Date().toLocaleTimeString();
+    if (changed) {
+      credentialStatus();
+      if (typeof dbCredentialStatus === 'function') dbCredentialStatus();
+    }
+    return true;
+  } catch {
+    token = '';
+    $('run').disabled = true;
+    return false;
+  }
+}
+
+async function refreshServer(launch = false) {
+  $('health').disabled = $('startServer').disabled = true;
+  $('connection').textContent = launch ? '서버 시작 대기 중' : '로컬 서버 확인 중';
+  try {
+    if (launch) {
+      location.href = 'qlik-studio-natural://start';
+    }
+    const deadline = Date.now() + (launch ? 60000 : 0);
+    do {
+      if (launch) await new Promise(resolve => setTimeout(resolve, 2000));
+      if (await checkServer()) {
+        $('startServer').hidden = true;
+        return;
+      }
+    } while (Date.now() < deadline);
+    $('connection').textContent = '로컬 서버 연결 안 됨';
+    $('startServer').hidden = false;
+  } finally {
+    $('health').disabled = $('startServer').disabled = false;
+  }
+}
+
+$('health').onclick = () => refreshServer();
+$('startServer').onclick = () => refreshServer(true);
+if (filePreview) {
+  message('로컬 서버에서 보고서를 만들 수 있습니다.');
+  refreshServer();
+} else {
+  loadSample().catch(() => message('예제 데이터를 불러오지 못했습니다.', true));
+  refreshServer();
+}
 
 async function credentialRequest(action){
  const r=await fetch('/api/credentials/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':token},body:JSON.stringify({server:$('serverUrl').value.trim(),username:$('username').value.trim()})});
@@ -81,8 +156,81 @@ async function credentialStatus(){
  const revision=++credentialRevision;if(!token)return;
  try{const data=await credentialRequest('status');if(revision!==credentialRevision)return;
  $('credentialStatus').textContent=data.saved?'이 서버·계정의 비밀번호가 저장되어 있습니다. 비워 두면 저장된 값을 사용합니다.':'로그인 성공 후 비밀번호를 암호화하여 저장합니다.';
- $('password').placeholder=data.saved?'저장된 비밀번호 사용 (변경 시 입력)':'실행 시 사용할 비밀번호';
+ $('password').placeholder=data.saved && $('rememberPassword').checked?'********':'실행 시 사용할 비밀번호';
  }catch(e){if(revision===credentialRevision)$('credentialStatus').textContent=e.message;}
 }
-for(const id of ['serverUrl','username'])$(id).addEventListener('input',()=>{$('password').value='';credentialStatus()});
+$('rememberPassword').onchange=credentialStatus;
+for(const id of ['serverUrl','username'])$(id).addEventListener('input',()=>{$('password').value='';$('password').placeholder='실행 시 사용할 비밀번호';credentialStatus()});
 $('forgetPassword').onclick=async()=>{try{await credentialRequest('delete');$('password').value='';await credentialStatus();message('이 서버·계정의 저장된 비밀번호를 삭제했습니다.')}catch(e){message(e.message,true)}};
+
+function markStage(id) {
+  for (const link of document.querySelectorAll('nav a, .steps a')) {
+    const selected = link.hash === '#' + id;
+    if (link.closest('nav')) link.classList.toggle('active', selected);
+    else link.parentElement.classList.toggle('current', selected);
+    if (selected) link.setAttribute('aria-current', 'step');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+function goToStage(id) {
+  if (id === 'server') {
+    $('server').showModal();
+    return;
+  }
+  for (const panel of document.querySelectorAll('main > .card')) {
+    panel.hidden = panel.id !== id;
+  }
+  markStage(id);
+  $(id).focus({preventScroll:true});
+}
+
+$('showSettings').onclick = () => goToStage('server');
+$('closeSettings').onclick = () => $('server').close();
+$('backData').onclick = () => goToStage('data');
+$('backDesign').onclick = () => goToStage('screen');
+
+function dataError(error) {
+  $('dataStatus').textContent = error instanceof SyntaxError ? 'JSON 형식을 확인하세요.' : error.message;
+}
+
+function finishData() {
+  try {
+    const records = rows();
+    const fields = Object.keys(records[0]);
+    if (!fields.length) throw Error('데이터에 필드가 없습니다.');
+    $('sourceSummary').textContent = records.length + '행 · ' + fields.length + '개 필드  |  ' +
+      fields.slice(0, 6).join(', ') + (fields.length > 6 ? ' …' : '');
+    $('dataStatus').textContent = '';
+    $('designStatus').textContent = '';
+    goToStage('screen');
+  } catch (error) { dataError(error); }
+}
+
+$('rows').addEventListener('input', () => {
+  $('sourceSummary').textContent = $('dataStatus').textContent = '';
+  markStage('data');
+});
+$('finishData').onclick = finishData;
+$('finishDesign').onclick = () => {
+  try {
+    config();
+    if (!charts.length && !$('prompt')) throw Error('차트를 한 개 이상 구성하세요.');
+    $('designStatus').textContent = '';
+    goToStage('execution');
+  } catch (error) { $('designStatus').textContent = error.message; }
+};
+for (const link of document.querySelectorAll('nav a, .steps a, .settings-link')) {
+  link.onclick = event => {
+    event.preventDefault();
+    const id = link.hash.slice(1);
+    if (id === 'screen' && !$('data').hidden) return finishData();
+    if (id === 'execution' && !$('execution').hidden) return;
+    if (id === 'execution') {
+      if (!$('data').hidden) finishData();
+      if (!$('screen').hidden) $('finishDesign').click();
+      return;
+    }
+    goToStage(id);
+  };
+}

@@ -22,6 +22,7 @@ if errorlevel 1 (
   if errorlevel 1 goto fail
 )
 set "QLIK_STUDIO_OPEN_BROWSER=1"
+if /i "%~1"=="--resume" set "QLIK_STUDIO_OPEN_BROWSER=0"
 "%STUDIO_PYTHON%" "%~dp0server.py"
 if errorlevel 1 goto fail
 exit /b 0

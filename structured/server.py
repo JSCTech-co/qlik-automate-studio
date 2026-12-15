@@ -209,6 +209,22 @@ def run_job(jid,p,factory=Qlik):
         if q: q.close()
         p.pop('password',None);p.pop('cookie',None)
 
+def index_page():
+    from html import escape
+    page = (ROOT / 'index.html').read_text(encoding='utf-8')
+    path = ROOT.parent / 'db.local.json'
+    if path.is_file():
+        try:
+            profile = json.loads(path.read_text(encoding='utf-8-sig'))
+            for field, default in [('host', 'sql.example.com'), ('user', 'report_reader')]:
+                value = profile.get(field) if isinstance(profile, dict) else None
+                if isinstance(value, str) and value.strip():
+                    page = page.replace(f'id="db_{field}" value="{default}"',
+                                        f'id="db_{field}" value="{escape(value.strip())}"')
+        except (OSError, ValueError):
+            print('Cannot read db.local.json. Using example settings.', flush=True)
+    return page.encode('utf-8')
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def send(self,status,data,kind='application/json; charset=utf-8'):
@@ -217,6 +233,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host') not in [f'127.0.0.1:{PORT}',f'localhost:{PORT}']: return self.send(403,{'error':'Invalid host'})
+        if self.path=='/health.svg':
+            # File previews can probe readiness without exposing the bootstrap token.
+            return self.send(200,b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>','image/svg+xml')
         if self.path=='/api/bootstrap': return self.send(200,{'token':TOKEN,'hasApiKey':bool(os.getenv('OPENAI_API_KEY') or api_key())})
         if self.path.startswith('/api/jobs/'):
             with LOCK: j=dict(JOBS.get(self.path.rsplit('/',1)[-1],{}))
@@ -226,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             if jid not in JOBS or not JOBS[jid].get('download'): return self.send(404,{'error':'파일 없음'})
             return self.send(200,(FILES/(jid+'.qvf')).read_bytes(),'application/vnd.qlik.sense.app')
         name={'/db.js':'db.js','/':'index.html','/index.html':'index.html','/chart-editor.js':'chart-editor.js','/app.js':'app.js','/style.css':'style.css','/sample.json':'sample.json'}.get(self.path)
+        if name == 'index.html': return self.send(200,index_page(),'text/html; charset=utf-8')
         if not name:return self.send(404,{'error':'Not found'})
         return self.send(200,(ROOT/name).read_bytes(),{'html':'text/html','js':'text/javascript','css':'text/css','json':'application/json'}[name.rsplit('.',1)[-1]]+'; charset=utf-8')
     def do_POST(self):

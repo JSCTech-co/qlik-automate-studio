@@ -7,3 +7,5 @@
 *.qvf
 .env*
 *.log
+
+/db.local.json

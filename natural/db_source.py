@@ -84,6 +84,8 @@ def connect(b):
     h=b['host'];port=int(b['port']);db=b['database'];user=b['user']
     if not re.fullmatch('[a-zA-Z0-9.-]+',h) or not 1<=port<=65535 or not db.strip() or not user.strip():raise ValueError('연결 정보를 확인하세요.')
     scope='https://'+h+':'+str(port)+'/'+db
+    if b['action']=='status':
+        return {'saved':bool(STORE.get(scope,user) or LEGACY.get(scope,user))}
     if b['action']=='forget':
         STORE.set(scope,user,'')
         if LEGACY.path.exists():LEGACY.set(scope,user,'')

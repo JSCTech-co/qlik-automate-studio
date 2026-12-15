@@ -1,21 +1,243 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qlik Report Studio</title><link rel="stylesheet" href="style.css"></head>
-<body><aside><a class="brand" href="#"><span>Q</span> Report Studio</a><div class="workspace">WORKSPACE<br><strong>보고서 자동 생성·배포</strong></div><nav><a class="active" href="#data">보고서 만들기</a><a href="#server">서버 연결</a><a href="#execution">실행 결과</a></nav><div class="sidefoot">QLIK SENSE<br>데이터에서 보고서까지.</div></aside>
-<main><header><span>정형화 버전 / 새 보고서</span><span class="badge" id="connection">로컬 연동 확인 중</span><button class="secondary" id="health">서버 상태 확인</button></header>
-<section class="intro"><div><div class="eyebrow">REPORT AUTOMATION</div><h1>데이터를 정의하면,<br>보고서가 준비됩니다.</h1><p>데이터와 차트를 구성하고 QVF 생성부터 앱 가져오기까지 한 번에 실행하세요.</p></div><button id="sample" class="secondary">디지털새싹 예제 불러오기</button></section>
-<ol class="steps"><li class="current">데이터 정의</li><li>시트 구성</li><li>QVF 생성</li><li>앱 가져오기</li><li>조회 확인</li></ol>
-<div class="layout"><div>
-<section class="card" id="data"><div class="sectionhead"><div><h2>데이터 정의</h2><p>엑셀 또는 JSON 파일을 불러오세요. 엑셀의 열 제목이 Qlik 필드가 됩니다.</p></div><button class="secondary" id="toggleDB">DB 테이블 선택</button><label class="filebutton">엑셀 / JSON 불러오기<input id="upload" type="file" accept=".json,.xlsx,.xls"></label></div><div id="excelOptions" hidden><p id="excelFilename" class="hint"></p><div class="chartgrid"><div><label for="excelSheet">엑셀 시트</label><select id="excelSheet"></select></div><div><label for="excelHeader">열 제목 행 번호</label><input id="excelHeader" type="number" min="1" max="1000" value="1"></div></div><p class="hint">제목 행 아래의 데이터를 불러옵니다. 빈 행은 제외하고 중복 데이터 행은 유지합니다. 수식은 파일에 저장된 계산 결과를 사용합니다.</p><button id="importExcel" class="secondary" type="button">선택한 시트 불러오기</button><p id="excelStatus" role="status" class="hint"></p></div><section id="dbPanel" hidden><fieldset id="dbControls"><h2>SQL Server 연결</h2><select id="profiles"></select><button id="newDB" class="textbutton">＋ 새 연결</button><button id="saveDB" class="textbutton">연결 저장</button>
- <div class="chartgrid"><label>연결 이름<input id="db_name"></label><label>서버 주소<input id="db_host"></label><label>포트<input id="db_port"></label><label>데이터베이스<input id="db_database"></label><label>사용자<input id="db_user"></label><label>DB 비밀번호<input id="dbPassword" type="password" autocomplete="off" placeholder="저장된 경우 생략"></label></div>
- <label class="remember"><input id="dbRemember" type="checkbox" checked>이 Windows 계정에 암호화 저장</label>
- <button class="secondary" data-db="list">연결 및 테이블 조회</button><button class="textbutton" data-db="forget">비밀번호 삭제</button>
- <label>Qlik 데이터 연결 이름<input id="qlikLib" value="EDU"></label><section class="tablePicker"><strong>테이블 선택</strong><span id="dbCount"></span><p id="listStatus" role="status"></p><input type="search" id="dbSearch" aria-label="테이블 검색" placeholder="테이블명 또는 설명 검색" disabled><div id="dbTables"></div></section><button class="secondary" data-db="preview">선택한 테이블 SQL 보기</button>
- <h3>GPT 자동 구성</h3><label>분석 요청<textarea id="dbNeed" placeholder="예: 고객별 주문 금액과 상품별 판매량을 비교해줘"></textarea></label><label>OpenAI API 키<input type="password" id="apiKey" autocomplete="off"></label><label>모델<input id="model" value="gpt-4.1-mini"></label>
- <p>GPT 자동 선택은 요청문과 선택한 테이블의 구조·설명·키 관계를 OpenAI로 보냅니다. 미선택 시 전체 테이블이 대상입니다. API 요금이 발생할 수 있습니다.</p>
- <button class="secondary" data-db="auto">GPT로 테이블·열 선택</button><pre id="sqlView"></pre>
- <button class="primary" id="readDB" data-db="load" disabled>DB 연결 및 스크립트 적용</button><button class="secondary" id="dbCharts">GPT 차트 구성 적용</button><p id="dbMessage" role="status"></p></fieldset></section><section id="scriptPanel" hidden><h3>Qlik 로드 스크립트</h3><pre id="scriptPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p>설계용 미리보기는 최대 200행입니다. Qlik 새로 고침 시 전체 결과를 다시 조회합니다.</p><button id="exitDb" class="secondary">직접 입력으로 전환</button></section><label for="rows">인라인 데이터 <span id="rowCount"></span></label><textarea id="rows" spellcheck="false" aria-describedby="datahint"></textarea><p id="datahint" class="hint">집계 데이터 그대로 사용합니다. 입력한 데이터는 실행 시 선택한 Qlik 서버로 전송됩니다.</p><div class="tablewrap"><table id="dataTable"></table></div></section>
-<section class="card" id="screen"><div class="sectionhead"><div><h2>시트 구성</h2><p>차트 유형을 선택하고 원하는 내용을 문장으로 설명하세요. 최대 8개 차트를 2열로 배치합니다.</p></div><button class="secondary" id="addChart">차트 추가</button></div><div id="chartCards"></div><details><summary>차트 정의 JSON 편집</summary><textarea id="chartJson" spellcheck="false"></textarea><button id="applyCharts" class="secondary">정의 적용</button></details></section>
-</div><div>
-<section class="card settings" id="server"><h2>배포 설정</h2><label for="serverUrl">Qlik Sense 서버</label><input id="serverUrl" value="https://qlik.example.com" type="url"><p class="hint">가상 프록시가 있으면 경로까지 입력하세요.</p><label for="authMode">인증 방식</label><select id="authMode"><option value="ntlm">Windows 계정 (NTLM)</option><option value="cookie">Qlik 세션 쿠키</option></select><div id="ntlmFields"><label for="username">사용자 계정</label><input id="username" value="example_user" autocomplete="username" placeholder="DOMAIN\example_user"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="off" placeholder="실행 시 사용할 비밀번호"><label class="remember"><input id="rememberPassword" type="checkbox" checked> 이 Windows 계정에 비밀번호 저장</label><p id="credentialStatus" class="hint">로그인 성공 후 암호화하여 저장합니다.</p><button id="forgetPassword" class="secondary" type="button">저장된 비밀번호 삭제</button></div><div id="cookieFields" hidden><label for="cookie">세션 쿠키</label><input id="cookie" type="password" autocomplete="off" placeholder="X-Qlik-Session=…"><p class="hint">로그인된 Qlik 세션의 쿠키를 사용합니다. 만료되면 다시 입력하세요.</p></div><div class="divider"></div><label for="appName">새 앱 이름</label><input id="appName" value="자동생성_"><label for="sheetName">시트 이름</label><input id="sheetName" value="Ⅰ"><p class="hint">동일한 이름의 기존 앱은 덮어쓰지 않습니다. 저장한 비밀번호는 현재 Windows 계정에서만 재사용합니다. 구성 JSON에는 포함하지 않습니다.</p><button id="save" class="secondary full">구성 JSON 저장</button></section>
-<section class="card run" id="execution"><div class="eyebrow">READY TO BUILD</div><h2>보고서 배포</h2><p>선택한 서버에서 작업용 앱 생성, QVF 내보내기, 새 앱 가져오기를 순서대로 수행합니다.</p><button id="run" class="primary full" disabled>QVF 생성 및 가져오기</button><p id="message" role="status" aria-live="polite">연동 서버를 확인하고 있습니다.</p><progress id="progress" max="5" value="0" hidden></progress><div id="logs" aria-live="polite"></div><div id="result" hidden><a id="openApp" class="primary full" target="_blank" rel="noopener">Qlik 앱 열기</a><a id="download" class="secondary full">QVF 다운로드</a><label for="appLink">앱 조회 경로</label><input id="appLink" readonly><button id="copyLink" class="textbutton">경로 복사</button></div><p class="hint">작업용 앱은 실패 복구를 위해 서버에 남습니다. 가져오기는 스트림 공개를 의미하지 않습니다.</p></section>
-</div></div><footer>Qlik Report Studio · 로컬 실행 초안 <span>HTTPS 인증서 검증 사용</span></footer></main><script src="chart-editor.js"></script><script src="app.js"></script><script src="db.js"></script></body></html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Qlik Report Studio</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <aside>
+      <a class="brand" href="#"><span>Q</span> Report Studio</a>
+      <div class="workspace">WORKSPACE<br><strong>보고서 자동 생성·배포</strong></div>
+
+      <nav>
+        <a href="#server">설정</a>
+        <a class="active" href="#data">데이터 정의</a>
+        <a href="#screen">자동 구성</a>
+        <a href="#execution">보고서 배포</a>
+      </nav>
+      <div class="sidefoot">QLIK SENSE<br>데이터에서 보고서까지.</div>
+    </aside>
+
+    <main>
+      <header>
+        <span>정형화 버전 / 새 보고서</span>
+        <span class="badge" id="connection">로컬 연동 확인 중</span>
+        <div class="server-actions">
+          <button id="showSettings" class="secondary" aria-haspopup="dialog">설정</button>
+          <button class="secondary" id="health" type="button">서버 상태 확인</button>
+          <button class="primary" id="startServer" type="button" hidden>서버 실행</button>
+        </div>
+      </header>
+
+      <dialog class="settings" id="server" aria-labelledby="settingsTitle">
+        <div class="settings-title">
+          <h2 id="settingsTitle">설정</h2>
+          <button class="secondary" id="closeSettings">닫기</button>
+        </div>
+        <div class="settings-grid">
+          <fieldset id="dbSettings">
+            <legend>SQL Server</legend>
+            <label for="profiles">저장된 연결</label>
+            <select id="profiles"></select>
+            <button id="newDB" class="textbutton">＋ 새 연결</button>
+            <button id="saveDB" class="textbutton">연결 저장</button>
+            <div class="chartgrid">
+              <label>연결 이름<input id="db_name" value="EDU"></label>
+              <label>서버 주소<input id="db_host" value="sql.example.com"></label>
+              <label>포트<input id="db_port" value="1433"></label>
+              <label>데이터베이스<input id="db_database" value="EDU"></label>
+              <label>사용자<input id="db_user" value="report_reader"></label>
+              <label>DB 비밀번호<input id="dbPassword" type="password" autocomplete="off" placeholder="DB 비밀번호 입력"></label>
+            </div>
+            <label class="remember"><input id="dbRemember" type="checkbox" checked>이 Windows 계정에 암호화 저장</label>
+            <button class="textbutton" data-db="forget">비밀번호 삭제</button>
+            <label>Qlik 데이터 연결 이름<input id="qlikLib" value="EDU"></label>
+            <p id="dbSettingsStatus" role="status" class="hint"></p>
+          </fieldset>
+          <fieldset>
+            <legend>OpenAI</legend>
+            <label>OpenAI API 키<input type="password" id="apiKey" autocomplete="off"></label>
+            <label>모델<input id="model" value="gpt-4.1-mini"></label>
+            <p class="hint">GPT로 테이블을 선택하거나 보고서를 자동 구성할 때 사용합니다.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Qlik Sense</legend>
+            <label for="serverUrl">Qlik Sense 서버</label>
+            <input id="serverUrl" value="https://qlik.example.com" type="url">
+            <p class="hint">가상 프록시가 있으면 경로까지 입력하세요.</p>
+            <label for="authMode">인증 방식</label>
+            <select id="authMode">
+              <option value="ntlm">Windows 계정 (NTLM)</option>
+              <option value="cookie">Qlik 세션 쿠키</option>
+            </select>
+
+            <div id="ntlmFields">
+              <label for="username">사용자 계정</label>
+              <input id="username" value="example_user" autocomplete="username" placeholder="DOMAIN\example_user">
+              <label for="password">비밀번호</label>
+              <input id="password" type="password" autocomplete="off" placeholder="실행 시 사용할 비밀번호">
+              <label class="remember"><input id="rememberPassword" type="checkbox" checked> 이 Windows 계정에 비밀번호 저장</label>
+              <p id="credentialStatus" class="hint">로그인 성공 후 암호화하여 저장합니다.</p>
+              <button id="forgetPassword" class="secondary" type="button">저장된 비밀번호 삭제</button>
+            </div>
+
+            <div id="cookieFields" hidden>
+              <label for="cookie">세션 쿠키</label>
+              <input id="cookie" type="password" autocomplete="off" placeholder="X-Qlik-Session=…">
+              <p class="hint">로그인된 Qlik 세션의 쿠키를 사용합니다. 만료되면 다시 입력하세요.</p>
+            </div>
+          </fieldset>
+        </div>
+      </dialog>
+
+      <ol class="steps">
+        <li class="current"><a href="#data">데이터 정의</a></li>
+        <li><a href="#screen">자동 구성</a></li>
+        <li><a href="#execution">보고서 배포</a></li>
+      </ol>
+
+      <section class="card" id="data" tabindex="-1" aria-labelledby="dataTitle">
+        <div class="stage-body">
+          <div class="sectionhead">
+            <div>
+              <h2 id="dataTitle">데이터 정의</h2>
+              <p>엑셀 또는 JSON 파일을 불러오세요. 엑셀의 열 제목이 Qlik 필드가 됩니다.</p>
+            </div>
+            <button id="sample" class="textbutton">예제 불러오기</button>
+            <button class="secondary" id="toggleDB">DB 테이블 선택</button>
+            <label class="filebutton">엑셀 / JSON 불러오기<input id="upload" type="file" accept=".json,.xlsx,.xls"></label>
+          </div>
+
+          <div id="excelOptions" hidden>
+            <p id="excelFilename" class="hint"></p>
+            <div class="chartgrid">
+              <div>
+                <label for="excelSheet">엑셀 시트</label>
+                <select id="excelSheet"></select>
+              </div>
+              <div>
+                <label for="excelHeader">열 제목 행 번호</label>
+                <input id="excelHeader" type="number" min="1" max="1000" value="1">
+              </div>
+            </div>
+            <p class="hint">제목 행 아래의 데이터를 불러옵니다. 빈 행은 제외하고 중복 데이터 행은 유지합니다. 수식은 파일에 저장된 계산 결과를 사용합니다.</p>
+            <button id="importExcel" class="secondary" type="button">선택한 시트 불러오기</button>
+            <p id="excelStatus" role="status" class="hint"></p>
+          </div>
+
+          <section id="dbPanel" hidden>
+            <fieldset id="dbControls">
+              <h3>SQL Server 테이블</h3>
+              <a href="#server" class="settings-link">연결 설정</a>
+              <button class="secondary" data-db="list">연결 및 테이블 조회</button>
+
+              <section class="tablePicker">
+                <strong>테이블 선택</strong>
+                <span id="dbCount"></span>
+                <p id="listStatus" role="status"></p>
+                <input type="search" id="dbSearch" aria-label="테이블 검색" placeholder="테이블명 또는 설명 검색" disabled>
+                <div id="dbTables"></div>
+              </section>
+              <button class="secondary" data-db="preview">선택한 테이블 SQL 보기</button>
+
+              <h3>GPT로 테이블 선택</h3>
+              <label>분석 요청<textarea id="dbNeed" placeholder="예: 고객별 주문 금액과 상품별 판매량을 비교해줘"></textarea></label>
+              <p>GPT 자동 선택은 요청문과 선택한 테이블의 구조·설명·키 관계를 OpenAI로 보냅니다. 미선택 시 전체 테이블이 대상입니다. API 요금이 발생할 수 있습니다.</p>
+              <button class="secondary" data-db="auto">GPT로 테이블·열 선택</button>
+              <pre id="sqlView"></pre>
+              <button class="primary" id="readDB" data-db="load" disabled>DB 연결 및 스크립트 적용</button>
+              <p id="dbMessage" role="status"></p>
+            </fieldset>
+          </section>
+
+          <section id="scriptPanel" hidden>
+            <h3>Qlik 로드 스크립트</h3>
+            <pre id="scriptPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+            <p>설계용 미리보기는 최대 200행입니다. Qlik 새로 고침 시 전체 결과를 다시 조회합니다.</p>
+            <button id="exitDb" class="secondary">직접 입력으로 전환</button>
+          </section>
+
+          <label for="rows">인라인 데이터 <span id="rowCount"></span></label>
+          <textarea id="rows" spellcheck="false" aria-describedby="datahint"></textarea>
+          <p id="datahint" class="hint">집계 데이터 그대로 사용합니다. 입력한 데이터는 실행 시 선택한 Qlik 서버로 전송됩니다.</p>
+          <div class="tablewrap">
+            <table id="dataTable"></table>
+          </div>
+        </div>
+        <div class="actions">
+          <span id="dataStatus" role="status"></span>
+          <button class="primary" id="finishData">다음 · 자동 구성 →</button>
+        </div>
+      </section>
+
+      <section class="card" id="screen" tabindex="-1" aria-labelledby="screenTitle" hidden>
+        <div class="stage-body">
+          <h2 id="screenTitle">자동 구성</h2>
+          <p id="sourceSummary" class="hint"></p>
+          <label for="chartPrompt">보고서 요청</label>
+          <textarea id="chartPrompt" placeholder="예: 지역별 매출 합계와 월별 추이를 비교해줘"></textarea>
+          <p class="hint">GPT 자동 구성 시 요청문, 필드명, 자료형, 행 수와 고유값 개수를 OpenAI로 전송합니다. API 요금이 발생할 수 있습니다.</p>
+          <button class="primary" id="dbCharts">GPT로 차트 구성</button>
+          <p id="chartStatus" role="status"></p>
+          <div class="divider"></div>
+          <div class="sectionhead">
+            <div>
+              <h2>시트 구성</h2>
+              <p>차트 유형을 선택하고 원하는 내용을 문장으로 설명하세요. 최대 8개 차트를 2열로 배치합니다.</p>
+            </div>
+            <button class="secondary" id="addChart">차트 추가</button>
+          </div>
+          <div id="chartCards"></div>
+          <details>
+            <summary>차트 정의 JSON 편집</summary>
+            <textarea id="chartJson" spellcheck="false"></textarea>
+            <button id="applyCharts" class="secondary">정의 적용</button>
+          </details>
+        </div>
+        <div class="actions">
+          <button class="secondary" id="backData">← 데이터 정의</button>
+          <span id="designStatus" role="status"></span>
+          <button id="finishDesign" class="primary">다음 · 보고서 배포 →</button>
+        </div>
+      </section>
+
+      <section class="card run" id="execution" tabindex="-1" aria-labelledby="executionTitle" hidden>
+        <div class="stage-body">
+          <div class="eyebrow">READY TO BUILD</div>
+          <h2 id="executionTitle">보고서 배포</h2>
+          <p>선택한 서버에서 작업용 앱 생성, QVF 내보내기, 새 앱 가져오기를 순서대로 수행합니다.</p>
+          <label for="appName">새 앱 이름</label>
+          <input id="appName" value="자동생성_">
+          <label for="sheetName">시트 이름</label>
+          <input id="sheetName" value="Ⅰ">
+          <p class="hint">동일한 이름의 기존 앱은 덮어쓰지 않습니다. 저장한 비밀번호는 현재 Windows 계정에서만 재사용합니다. 구성 JSON에는 포함하지 않습니다.</p>
+          <p id="message" role="status" aria-live="polite">연동 서버를 확인하고 있습니다.</p>
+          <progress id="progress" max="5" value="0" hidden></progress>
+          <div id="logs" aria-live="polite"></div>
+
+          <div id="result" hidden>
+            <a id="openApp" class="primary full" target="_blank" rel="noopener">Qlik 앱 열기</a>
+            <a id="download" class="secondary full">QVF 다운로드</a>
+            <label for="appLink">앱 조회 경로</label>
+            <input id="appLink" readonly>
+            <button id="copyLink" class="textbutton">경로 복사</button>
+          </div>
+          <p class="hint">최종 앱 검증 후 임시 앱을 삭제합니다. 검증 또는 삭제에 실패하면 임시 앱이 남을 수 있습니다. 가져오기는 스트림 공개를 의미하지 않습니다.</p>
+        </div>
+        <div class="actions">
+          <button class="secondary" id="backDesign">← 자동 구성</button>
+          <button class="secondary" id="save">구성 JSON 저장</button>
+          <button class="primary" id="run" disabled>QVF 생성 및 가져오기</button>
+        </div>
+      </section>
+
+      <footer>Qlik Report Studio · 로컬 실행 초안 <span>HTTPS 인증서 검증 사용</span></footer>
+    </main>
+
+    <script src="chart-editor.js"></script>
+    <script src="app.js"></script>
+    <script src="db.js"></script>
+  </body>
+</html>

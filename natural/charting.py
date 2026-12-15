@@ -52,7 +52,7 @@ def check_chart(c,fields):
         c.setdefault('measures',[])
         if any(f not in fields for f in c.get('extraDims',[])):raise ValueError('표의 열 이름을 확인하세요.')
     if kind!='kpi' and c.get('dimension') not in fields:
-        raise ValueError('차트 설명에 데이터의 필드명과 “별”을 포함하세요. 예: 지역별 매출 합계')
+        raise ValueError('설계안에서 차트의 차원을 결정하지 못했습니다. 데이터와 설계 JSON을 확인하세요.')
     ms=c.get('measures',[])
     lo,hi=TYPES[kind][2:]
     if not isinstance(ms,list) or not lo<=len(ms)<=hi:

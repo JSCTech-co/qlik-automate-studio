@@ -140,6 +140,15 @@
                 <input type="search" id="dbSearch" aria-label="테이블 검색" placeholder="테이블명 또는 설명 검색" disabled>
                 <div id="dbTables"></div>
               </section>
+              <label>데이터 로드 방식
+              <select id="loadMode">
+                <option value="associate">Qlik 자동 연관 모델링 · 개별 로드</option>
+                <option value="fk">SQL JOIN · 등록된 외래키</option>
+                <option value="gpt">GPT 자동 모델링 · 연결 조건 추천</option>
+                <option value="manual">사용자 정의 · 연결 열 지정</option>
+              </select></label>
+              <p id="loadHelp"></p>
+              <div id="manualPanel" hidden><div id="joinPairs"></div><button type="button" class="secondary" id="addPair">연결 조건 추가</button></div>
               <button class="secondary" data-db="preview">선택한 테이블 SQL 보기</button>
 
               <h3>GPT로 테이블 선택</h3>

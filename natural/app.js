@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id);let charts=[],token='',busy=false;
 let activeSource=null;
 function sourceMode(source,script){
+ if(source&&$('loadMode')&&$('loadMode').value!==(source.mode||'fk')){
+  $('loadMode').value=source.mode||'fk';refreshMode();
+ }
  activeSource=source?{dbSource:source,script}:null;
  $('scriptPanel').hidden=!source;
  $('scriptPreview').textContent=script||'';
@@ -21,13 +24,13 @@ function showPlan(x){
  for(const page of x.sheets){
  const card=document.createElement('div');card.className='chartcard';
  const name=document.createElement('input');name.value=page.name;name.oninput=()=>{page.name=name.value;$('plan').value=JSON.stringify(x,null,2)};card.append(name);
- for(const c of page.charts){const line=document.createElement('p');line.textContent=[c.title,c.kind,c.dimensions.join(' · ')||'전체',...c.measures.map(m=>m.label+' ('+m.aggregation+' '+m.field+')'+(m.filterField?' '+m.filterField+' = '+m.filterValue:''))].join(' / ');card.append(line)}
+ for(const c of page.charts){const line=document.createElement('p');line.textContent=[c.title,c.kind,c.dimensions.join(' · ')||(c.kind==='table'&&!c.measures.length?'전체 열 · 집계 없음':'전체'),...c.measures.map(m=>m.label+' ('+m.aggregation+' '+m.field+')'+(m.filterField?' '+m.filterField+' = '+m.filterValue:''))].join(' / ');card.append(line)}
  $('preview').append(card)}
  plan=x;$('plan').value=JSON.stringify(x,null,2);$('feedback').textContent=x.sheets.length+'개 시트 · 구성을 확인한 후 QVF를 생성하세요.';
 }
 function apply(p){if(p.rows)sourceMode(p.dbSource,p.script);resetPlan();if(p.rows)$('rows').value=JSON.stringify(p.rows,null,2);if(p.server&&p.server!==$('serverUrl').value){$('password').value='';$('serverUrl').value=p.server;credentialStatus()}table();if(p.plan)showPlan(p.plan);if(p.prompt)$('prompt').value=p.prompt}
 async function loadSample(){apply({rows:(await (await fetch('sample.json')).json()).rows});message('예제 데이터를 불러왔습니다. 보고서 요청을 확인하세요.')}
-function config(){if(!plan)throw Error('먼저 GPT 설계안을 생성하거나 불러오세요.');plan.appName=$('appName').value.trim();return {plan,appName:plan.appName,sheetName:plan.sheets[0].name,server:$('serverUrl').value.trim(),prompt:$('prompt').value,...activeSource,rows:rows()}}
+function config(){if(activeSource&&$('loadMode').value!==(activeSource.dbSource.mode||'fk'))throw Error('로드 방식을 변경했습니다. 스크립트를 다시 적용하세요.');if(!plan)throw Error('먼저 GPT 설계안을 생성하거나 불러오세요.');plan.appName=$('appName').value.trim();return {plan,appName:plan.appName,sheetName:plan.sheets[0].name,server:$('serverUrl').value.trim(),prompt:$('prompt').value,...activeSource,rows:rows()}}
 $('rows').oninput=()=>{table();resetPlan()};$('prompt').oninput=resetPlan;
 $('sample').onclick=()=>loadSample().then(() => $('dataStatus').textContent = '').catch(e=>dataError(e));$('authMode').onchange=()=>{$('cookieFields').hidden=$('authMode').value!=='cookie';$('ntlmFields').hidden=$('authMode').value!=='ntlm'};
 $('revise').onclick=()=>{try{showPlan(JSON.parse($('plan').value))}catch(e){message(e.message,true)}};

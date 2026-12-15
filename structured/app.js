@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id);let charts=[],token='',busy=false;
 let activeSource=null;
 function sourceMode(source,script){
+ if(source&&$('loadMode')&&$('loadMode').value!==(source.mode||'fk')){
+  $('loadMode').value=source.mode||'fk';refreshMode();
+ }
  activeSource=source?{dbSource:source,script}:null;
  $('scriptPanel').hidden=!source;
  $('scriptPreview').textContent=script||'';
@@ -17,7 +20,7 @@ function nextChartTitle(){return romanTitles.slice(charts.length).find(t=>!chart
 function syncCharts(){$('chartJson').value=JSON.stringify(charts,null,2)}
 async function loadSample(){const p=await (await fetch('sample.json')).json();delete p.server;apply(p);message('디지털새싹 예제를 불러왔습니다. 인증 정보를 입력한 후 실행하세요.');}
 function apply(p){if(p.rows)sourceMode(p.dbSource,p.script);if(p.rows)$('rows').value=JSON.stringify(p.rows,null,2);if(p.charts)charts=p.charts;for(const [key,id]of [['server','serverUrl'],['appName','appName'],['sheetName','sheetName']])if(p[key]){if(id==='serverUrl' && p[key]!==$(id).value){$('password').value='';$(id).value=p[key];credentialStatus()}else $(id).value=p[key]}table();renderCharts();}
-function config(){return{server:$('serverUrl').value.trim().replace(/\/$/,''),appName:$('appName').value.trim(),sheetName:$('sheetName').value.trim(),...activeSource,rows:rows(),charts:structuredClone(charts)}}
+function config(){if(activeSource&&$('loadMode').value!==(activeSource.dbSource.mode||'fk'))throw Error('로드 방식을 변경했습니다. 스크립트를 다시 적용하세요.');return{server:$('serverUrl').value.trim().replace(/\/$/,''),appName:$('appName').value.trim(),sheetName:$('sheetName').value.trim(),...activeSource,rows:rows(),charts:structuredClone(charts)}}
 $('rows').oninput=table;$('sample').onclick=()=>loadSample().then(() => $('dataStatus').textContent = '').catch(e=>dataError(e));$('authMode').onchange=()=>{$('cookieFields').hidden=$('authMode').value!=='cookie';$('ntlmFields').hidden=$('authMode').value!=='ntlm'};
 $('addChart').onclick=()=>{try{if(charts.length>=8)return message('최대 8개까지 추가할 수 있습니다.',true);charts.push({title:nextChartTitle(),kind:'grouped',description:'',measures:[]});renderCharts()}catch(e){message(e.message,true)}};
 $('applyCharts').onclick=()=>{try{const c=JSON.parse($('chartJson').value);if(!Array.isArray(c)||!c.length||c.length>8||c.some(x=>!Array.isArray(x.measures)))throw Error('1~8개의 차트와 measures 배열을 입력하세요.');charts=c;renderCharts();message('차트 정의를 적용했습니다.')}catch(e){message(e.message,true)}};

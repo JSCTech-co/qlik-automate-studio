@@ -1,0 +1,9 @@
+**/.venv/
+**/.packages/
+**/__pycache__/
+**/generated/
+*.bin
+*.tmp
+*.qvf
+.env*
+*.log

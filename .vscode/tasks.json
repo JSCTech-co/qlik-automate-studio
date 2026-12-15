@@ -1,0 +1,75 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "정형화 v9.2 환경 준비",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "start.cmd",
+        "--setup"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/structured",
+        "env": {
+          "QLIK_STUDIO_PORT": "8765"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "정형화 v9.2 실행",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "start.cmd"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/structured",
+        "env": {
+          "QLIK_STUDIO_PORT": "8765"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "자연어 v3.2 환경 준비",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "start.cmd",
+        "--setup"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/natural",
+        "env": {
+          "QLIK_STUDIO_PORT": "8767"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "자연어 v3.2 실행",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "start.cmd"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/natural",
+        "env": {
+          "QLIK_STUDIO_PORT": "8767"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}

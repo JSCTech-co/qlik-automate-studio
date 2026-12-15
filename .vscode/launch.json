@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "정형화 v9.2",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/structured/server.py",
+      "cwd": "${workspaceFolder}/structured",
+      "python": "${workspaceFolder}/structured/.venv/Scripts/python.exe",
+      "preLaunchTask": "정형화 v9.2 환경 준비",
+      "console": "integratedTerminal",
+      "env": {
+        "QLIK_STUDIO_PORT": "8765",
+        "QLIK_STUDIO_OPEN_BROWSER": "1"
+      }
+    },
+    {
+      "name": "자연어 v3.2",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/natural/server.py",
+      "cwd": "${workspaceFolder}/natural",
+      "python": "${workspaceFolder}/natural/.venv/Scripts/python.exe",
+      "preLaunchTask": "자연어 v3.2 환경 준비",
+      "console": "integratedTerminal",
+      "env": {
+        "QLIK_STUDIO_PORT": "8767",
+        "QLIK_STUDIO_OPEN_BROWSER": "1"
+      }
+    }
+  ]
+}

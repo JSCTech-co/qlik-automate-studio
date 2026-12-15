@@ -52,7 +52,7 @@ def compile_plan(rows,plan):
     return pages
 
 def suggest(body):
-    key=body.get('apiKey') or os.getenv('OPENAI_API_KEY') or api_key()
+    key=body.get('apiKey') or api_key() or os.getenv('OPENAI_API_KEY')
     if not key:raise ValueError('OpenAI API 키를 입력하세요.')
     rows=body['rows']
     profile={f:dict(type=type(next((r[f] for r in rows if r[f]!=''),None)).__name__,distinct=len({str(r[f]) for r in rows})) for f in rows[0]}

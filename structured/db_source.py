@@ -130,7 +130,7 @@ def sample(cur,qs):
     return rows,fields
 
 def choose(meta,b):
-    key=b.get('key') or os.getenv('OPENAI_API_KEY') or api_key()
+    key=b.get('key') or api_key() or os.getenv('OPENAI_API_KEY')
     if not key:raise ValueError('OpenAI API 키를 입력하세요.')
     allowed=b.get('ids') or [t['id'] for t in meta['tables']]
     subset=dict(tables=[t for t in meta['tables'] if t['id'] in allowed],links=[l for l in meta['links'] if l['child'] in allowed and l['parent'] in allowed])
@@ -168,7 +168,9 @@ def connect(b):
         STORE.set(scope,user,'')
         if LEGACY.path.exists():LEGACY.set(scope,user,'')
         return {}
-    pw=b.get('password') or STORE.get(scope,user) or LEGACY.get(scope,user)
+    pw=b.get('password')
+    if not pw and b.get('remember',True):
+        pw=STORE.get(scope,user) or LEGACY.get(scope,user)
     if not pw:raise ValueError('DB 비밀번호를 입력하세요. 다른 PC에서는 최초 한 번 필요합니다.')
     with pymssql.connect(h,user,pw,db,port=str(port),login_timeout=8,timeout=25,encryption='require') as conn:
         cur=conn.cursor();meta=catalog(cur)

@@ -11,7 +11,7 @@ async function dbCredentialStatus() {
   const revision = ++dbRevision;
   const {host, port, database, user} = profile();
   $('dbPassword').placeholder = 'DB 비밀번호 입력';
-  if (!token || !host || !port || !database || !user) return false;
+  if (!$('dbRemember').checked || !token || !host || !port || !database || !user) return false;
   try {
     const response = await fetch('/api/db', {
       method: 'POST',
@@ -39,16 +39,17 @@ function updateList(){
 $('dbSearch').oninput=updateList;
 function clearDB(){dbRevision++;$('dbPassword').placeholder='DB 비밀번호 입력';clearSQL();resetList();$('dbPassword').value='';statusDB('연결 후 테이블을 선택하세요.')}
 function profile(){return Object.fromEntries(Object.keys(dbDefaults).map(k=>[k,$('db_'+k).value.trim()]))}
-function useProfile(p){$('qlikLib').value=p.lib||p.database||'';clearDB();for(const k in dbDefaults)$('db_'+k).value=p[k]||''}
+function useProfile(p){$('dbRemember').checked=p.remember!==false;$('qlikLib').value=p.lib??p.database??'';clearDB();for(const k in dbDefaults)$('db_'+k).value=p[k]||''}
 function optionsDB(){ $('profiles').replaceChildren(...profiles.map((p,i)=>new Option(p.name,i))) }
 optionsDB();useProfile(profiles[0]);
 $('profiles').onchange=()=>{useProfile(profiles[$('profiles').value]);dbCredentialStatus()};
-for(const k in dbDefaults)if(k!='name')$('db_'+k).oninput=()=>{clearDB();if(k!='user')$('qlikLib').value='';dbCredentialStatus()};
+for(const k in dbDefaults)if(k!='name')$('db_'+k).oninput=()=>{clearDB();if(k==='database')$('qlikLib').value=$('db_database').value;dbCredentialStatus()};
 $('newDB').onclick=()=>{useProfile({port:'1433'});$('profiles').selectedIndex=-1};
-$('saveDB').onclick=()=>{const p=profile();if(Object.values(p).some(x=>!x))return statusDB('연결 정보를 모두 입력하세요.');p.lib=$('qlikLib').value.trim();let i=profiles.findIndex(x=>x.name===p.name);if(i<0)i=profiles.length;profiles[i]=p;localStorage.setItem('dbProfiles',JSON.stringify(profiles));optionsDB();$('profiles').value=i;statusDB('연결 설정을 이 브라우저에 저장했습니다.')};
 $('toggleDB').onclick = async () => {
   const panel = $('dbPanel');
   panel.hidden = !panel.hidden;
+  $('toggleDB').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) $('excelOptions').hidden = true;
   if (panel.hidden || metadata || $('dbControls').disabled) return;
   const current = profile();
   const saved = await dbCredentialStatus();
@@ -123,7 +124,7 @@ async function dbAction(action){
  $('dbSearch').disabled=!result.tables.length;updateList();
  return statusDB(result.tables.length+'개 테이블 · FK '+result.links.length+'개. 펼치면 열 설명이 보입니다.')}
  if(result.sql){modelLinks=result.links||[];selection=result.selection||selection;query=result.sql;$('sqlView').textContent=query;$('readDB').disabled=false;if(b.mode==='associate')return statusDB(result.notice||'개별 SQL을 검토하고 적용하세요.');return statusDB('조회할 SQL을 확인하세요. 여러 행이 연결되면 원본 값이 반복될 수 있습니다.')}
- apply(result);$('rows').dispatchEvent(new Event('input'));
+ apply(result);showSource('SQL Server · '+b.database);$('rows').dispatchEvent(new Event('input'));
  if($('prompt'))$('prompt').value=$('dbNeed').value;
  else{$('chartPrompt').value=$('dbNeed').value;charts=[{title:'Ⅰ',kind:'table',description:'전체 원본 데이터 표시',measures:[]}];renderCharts()}
  $('dataStatus').textContent='';
@@ -155,3 +156,137 @@ $('dbCharts').onclick = async () => {
   } catch (error) { status.textContent = error.message; }
   finally { $('dbCharts').disabled = false; }
 };
+
+let settingsLoaded = false;
+let settingsEdited = false;
+const settingsMessage = $('settingsStatus');
+
+async function settingsRequest(action, values = {}) {
+  if (!token) throw Error('로컬 서버에 연결한 뒤 저장하세요.');
+  const response = await fetch('/api/settings', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json', 'X-Studio-Token':token},
+    body: JSON.stringify({action, ...values})
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || '설정을 처리하지 못했습니다.');
+  return result;
+}
+
+function showKeyStatus(result) {
+  $('apiKey').placeholder = result.apiSaved ? '********' : result.apiEnv ? '환경변수 사용' : 'API 키 입력';
+  $('forgetApiKey').hidden = !result.apiSaved;
+}
+
+async function cookieStatus() {
+  const url = $('serverUrl').value.trim();
+  $('cookie').placeholder = 'X-Qlik-Session=…';
+  $('forgetCookie').hidden = true;
+  if (!url || !token) return;
+  try {
+    const result = await settingsRequest('status', {serverUrl:url});
+    if (url !== $('serverUrl').value.trim()) return;
+    $('forgetCookie').hidden = !result.cookieSaved;
+    if (result.cookieSaved && $('rememberCookie').checked) $('cookie').placeholder = '********';
+  } catch { /* The URL may still be incomplete. */ }
+}
+
+async function loadSettings() {
+  if (settingsLoaded || !token) return;
+  settingsLoaded = true;
+  try {
+    const result = await settingsRequest('read');
+    showKeyStatus(result);
+    const saved = result.preferences;
+    if (saved && !settingsEdited) {
+      profiles.splice(0, profiles.length, ...saved.profiles);
+      optionsDB();
+      $('profiles').selectedIndex = saved.selected;
+      useProfile(profiles[saved.selected]);
+      for (const id of ['model','serverUrl','username','authMode','loadMode']) $(id).value = saved[id];
+      for (const id of ['rememberPassword','rememberCookie']) $(id).checked = saved[id];
+      $('authMode').onchange();
+      refreshMode();
+    }
+    await Promise.all([credentialStatus(), dbCredentialStatus(), cookieStatus()]);
+  } catch (error) {
+    settingsLoaded = false;
+    settingsMessage.textContent = '설정을 불러오지 못했습니다. ' + error.message;
+  }
+}
+
+async function saveSettings() {
+  if ($('dbControls').disabled) {
+    settingsMessage.textContent = 'DB 작업이 끝난 뒤 저장하세요.';
+    return;
+  }
+  const current = {...profile(), lib:$('qlikLib').value.trim(), remember:$('dbRemember').checked};
+  const updated = profiles.slice();
+  let selected = $('profiles').selectedIndex;
+  if (selected < 0) selected = updated.length;
+  if (!current.name || updated.some((p,i) => i !== selected && p.name === current.name)) {
+    selectSettings('dbSettings');
+    settingsMessage.textContent = '중복되지 않는 연결 이름을 입력하세요.';
+    $('db_name').focus();
+    return;
+  }
+  updated[selected] = current;
+  const values = {profiles:updated, selected};
+  for (const id of ['model','serverUrl','username','authMode','loadMode','dbPassword','apiKey','password','cookie']) {
+    values[id] = $(id).value;
+  }
+  for (const id of ['rememberPassword','rememberCookie']) values[id] = $(id).checked;
+  $('saveSettings').disabled = true;
+  $('server').querySelector('.settings-grid').inert = true;
+  settingsMessage.textContent = '저장 중…';
+  try {
+    const result = await settingsRequest('save', values);
+    profiles.splice(0, profiles.length, ...updated);
+    optionsDB();
+    $('profiles').selectedIndex = selected;
+    if (current.remember) $('dbPassword').value = '';
+    if (values.rememberPassword) $('password').value = '';
+    if (values.rememberCookie) $('cookie').value = '';
+    $('apiKey').value = '';
+    settingsLoaded = true;
+    settingsEdited = false;
+    showKeyStatus(result);
+    await Promise.all([credentialStatus(), dbCredentialStatus(), cookieStatus()]);
+    settingsMessage.textContent = '전체 설정을 저장했습니다.';
+  } catch (error) {
+    settingsMessage.textContent = '저장 실패 · ' + error.message;
+  } finally {
+    $('server').querySelector('.settings-grid').inert = false;
+    $('saveSettings').disabled = false;
+  }
+}
+
+function markSettingsEdited() {
+  settingsEdited = true;
+  settingsMessage.textContent = '저장하지 않은 변경 사항이 있습니다.';
+}
+$('server').addEventListener('input', markSettingsEdited);
+$('newDB').addEventListener('click', markSettingsEdited);
+$('saveSettings').onclick = saveSettings;
+$('dbRemember').onchange = dbCredentialStatus;
+$('rememberCookie').onchange = cookieStatus;
+$('serverUrl').addEventListener('input', () => {
+  $('cookie').value = '';
+  cookieStatus();
+});
+$('forgetApiKey').onclick = async () => {
+  try {
+    showKeyStatus(await settingsRequest('deleteApiKey'));
+    $('apiKey').value = '';
+    settingsMessage.textContent = '저장된 API 키를 삭제했습니다.';
+  } catch (error) { settingsMessage.textContent = error.message; }
+};
+$('forgetCookie').onclick = async () => {
+  try {
+    await settingsRequest('deleteCookie', {serverUrl:$('serverUrl').value.trim()});
+    $('cookie').value = '';
+    await cookieStatus();
+    settingsMessage.textContent = '저장된 쿠키를 삭제했습니다.';
+  } catch (error) { settingsMessage.textContent = error.message; }
+};
+if (token) loadSettings();

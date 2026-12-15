@@ -1,3 +1,4 @@
+from studio_settings import settings_request, COOKIES
 from db_source import load_script
 from db_source import dispatch
 from planner import suggest
@@ -251,12 +252,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403,{'error':'이 화면을 새로 고친 후 다시 실행하세요.'})
         if self.headers.get('Origin') not in [f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}']:
             return self.send(403,{'error':'허용되지 않은 요청 출처입니다.'})
-        if self.path not in ['/api/db','/api/plan','/api/jobs','/api/excel','/api/credentials/status','/api/credentials/delete']:return self.send(404,{'error':'Not found'})
+        if self.path not in ['/api/settings','/api/db','/api/plan','/api/jobs','/api/excel','/api/credentials/status','/api/credentials/delete']:return self.send(404,{'error':'Not found'})
         try:
             size=int(self.headers.get('Content-Length','0'))
             limit=15_000_000 if self.path=='/api/excel' else 4_000_000
             if size<1 or size>limit:raise ValueError('요청 크기 제한을 초과했습니다.')
             body=json.loads(self.rfile.read(size))
+            if self.path=='/api/settings':
+                try:
+                    return self.send(200,settings_request(body))
+                except OSError:
+                    return self.send(500,{'error':'Windows 설정 파일을 읽거나 저장할 수 없습니다.'})
             if self.path=='/api/db':return self.send(200,dispatch(body))
             if self.path=='/api/excel':
                 try: return self.send(200,import_excel(body))
@@ -269,6 +275,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path.endswith('/delete'): STORE.set(server,user,'')
                 return self.send(200,{'saved':bool(STORE.get(server,user))})
             p=validate(body)
+            if p.get('authMode')=='cookie' and p.get('rememberCookie') and not p.get('cookie'):
+                p['cookie']=COOKIES.get(p['server'], 'session')
+                if not p['cookie']: raise ValueError('세션 쿠키를 입력하세요.')
             if p.get('authMode')=='ntlm' and not p.get('password'):
                 p['password']=STORE.get(p['server'],p.get('username','')) if p.get('rememberPassword') else ''
                 if not p['password']: raise ValueError('비밀번호를 입력하세요.')

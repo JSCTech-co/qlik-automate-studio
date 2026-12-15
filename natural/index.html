@@ -3,31 +3,34 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Qlik 자연어 보고서</title>
+    <title>Qlik Automation Studio · 자연어</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <aside>
-      <a class="brand" href="#"><span>Q</span> 자연어 버전</a>
-      <div class="workspace">WORKSPACE<br><strong>보고서 자동 생성·배포</strong></div>
-
-      <nav>
-        <a href="#server">설정</a>
-        <a class="active" href="#data">데이터 정의</a>
-        <a href="#screen">자동 구성</a>
-        <a href="#execution">보고서 배포</a>
+      <div class="brand">
+        <svg width="33" height="36" viewBox="0 0 34 38" fill="none" aria-hidden="true">
+          <path d="M3 10 16 3l13 7v16l-13 7-13-7Z M21 25l10 11" stroke="#56d6ae" stroke-width="3"/>
+          <path d="M10 23v-7m6 7V10m6 13V14" stroke="white" stroke-width="3"/>
+        </svg>
+        <span>Qlik Automation<small>STUDIO</small></span>
+      </div>
+      <nav aria-label="보고서 작업">
+        <a class="active" href="#data" aria-current="step"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z M3 9h18M3 15h18M10 9v12"/></svg>데이터 정의</a>
+        <a href="#screen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>자동 구성</a>
+        <a href="#execution"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-8-7 18-3-7-8-3zm8 3L21 3"/></svg>보고서 배포</a>
+        <a href="#server" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3m4 0h9M4 17h9m4 0h3M7 5h4v4H7zM13 15h4v4h-4z"/></svg>환경 설정</a>
       </nav>
-      <div class="sidefoot">QLIK SENSE<br>데이터에서 보고서까지.</div>
     </aside>
 
     <main>
       <header>
-        <span>자연어 버전 / 새 보고서</span>
-        <span class="badge" id="connection">로컬 연동 확인 중</span>
+        <div class="edition">보고서 작성 <span>자연어</span></div>
+        <span class="badge" id="connection" role="status">로컬 서버 확인 중</span>
         <div class="server-actions">
-          <button id="showSettings" class="secondary" aria-haspopup="dialog">설정</button>
           <button class="secondary" id="health" type="button">서버 상태 확인</button>
           <button class="primary" id="startServer" type="button" hidden>서버 실행</button>
+          <button id="showSettings" class="textbutton" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3m4 0h9M4 17h9m4 0h3M7 5h4v4H7zM13 15h4v4h-4z"/></svg>설정</button>
         </div>
       </header>
 
@@ -36,13 +39,17 @@
           <h2 id="settingsTitle">설정</h2>
           <button class="secondary" id="closeSettings">닫기</button>
         </div>
+        <div class="settings-tabs" role="group" aria-label="연결 종류">
+          <button aria-pressed="true" aria-controls="dbSettings">SQL Server</button>
+          <button aria-pressed="false" aria-controls="aiSettings">OpenAI</button>
+          <button aria-pressed="false" aria-controls="qlikSettings">Qlik Sense</button>
+        </div>
         <div class="settings-grid">
           <fieldset id="dbSettings">
             <legend>SQL Server</legend>
             <label for="profiles">저장된 연결</label>
             <select id="profiles"></select>
             <button id="newDB" class="textbutton">＋ 새 연결</button>
-            <button id="saveDB" class="textbutton">연결 저장</button>
             <div class="chartgrid">
               <label>연결 이름<input id="db_name" value="EDU"></label>
               <label>서버 주소<input id="db_host" value="sql.example.com"></label>
@@ -56,13 +63,14 @@
             <label>Qlik 데이터 연결 이름<input id="qlikLib" value="EDU"></label>
             <p id="dbSettingsStatus" role="status" class="hint"></p>
           </fieldset>
-          <fieldset>
+          <fieldset id="aiSettings" hidden>
             <legend>OpenAI</legend>
             <label>OpenAI API 키<input type="password" id="apiKey" autocomplete="off" placeholder="환경변수 설정 시 생략"></label>
+            <button id="forgetApiKey" class="textbutton" hidden>저장된 API 키 삭제</button>
             <label>모델<input id="model" value="gpt-4.1-mini"></label>
             <p class="hint">GPT로 테이블을 선택하거나 보고서를 자동 구성할 때 사용합니다.</p>
           </fieldset>
-          <fieldset>
+          <fieldset id="qlikSettings" hidden>
             <legend>Qlik Sense</legend>
             <label for="serverUrl">Qlik Sense 서버</label>
             <input id="serverUrl" value="https://qlik.example.com" type="url">
@@ -79,35 +87,41 @@
               <label for="password">비밀번호</label>
               <input id="password" type="password" autocomplete="off" placeholder="실행 시 사용할 비밀번호">
               <label class="remember"><input id="rememberPassword" type="checkbox" checked> 이 Windows 계정에 비밀번호 저장</label>
-              <p id="credentialStatus" class="hint">로그인 성공 후 암호화하여 저장합니다.</p>
+              <p id="credentialStatus" class="hint">설정 저장 또는 로그인 성공 시 암호화합니다.</p>
               <button id="forgetPassword" class="secondary" type="button">저장된 비밀번호 삭제</button>
             </div>
 
             <div id="cookieFields" hidden>
               <label for="cookie">세션 쿠키</label>
               <input id="cookie" type="password" autocomplete="off" placeholder="X-Qlik-Session=…">
+              <label class="remember"><input id="rememberCookie" type="checkbox" checked> 이 Windows 계정에 세션 쿠키 암호화 저장</label>
+              <button id="forgetCookie" class="textbutton" hidden>저장된 쿠키 삭제</button>
               <p class="hint">로그인된 Qlik 세션의 쿠키를 사용합니다. 만료되면 다시 입력하세요.</p>
             </div>
           </fieldset>
         </div>
+        <div class="settings-save">
+          <span role="status" id="settingsStatus">두 버전이 이 Windows 계정의 설정을 공유합니다.</span>
+          <button class="primary" id="saveSettings">전체 설정 저장</button>
+        </div>
       </dialog>
 
-      <ol class="steps">
-        <li class="current"><a href="#data">데이터 정의</a></li>
-        <li><a href="#screen">자동 구성</a></li>
-        <li><a href="#execution">보고서 배포</a></li>
-      </ol>
+      <div class="stage-heading">
+        <h1 id="stageTitle">데이터 정의</h1>
+        <ol class="steps" aria-label="작성 단계">
+          <li class="current"><a href="#data" aria-current="step">데이터 정의</a></li>
+          <li><a href="#screen">자동 구성</a></li>
+          <li><a href="#execution">보고서 배포</a></li>
+        </ol>
+      </div>
 
       <section class="card" id="data" tabindex="-1" aria-labelledby="dataTitle">
         <div class="stage-body">
-          <div class="sectionhead">
-            <div>
-              <h2 id="dataTitle">데이터 정의</h2>
-              <p>엑셀 또는 JSON 파일을 불러오세요. 엑셀의 열 제목이 Qlik 필드가 됩니다.</p>
-            </div>
+          <div class="source-tools">
+            <h2 id="dataTitle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h6"/></svg><span id="sourceName">입력 데이터</span></h2>
             <button id="sample" class="textbutton">예제 불러오기</button>
-            <button class="secondary" id="toggleDB">DB 테이블 선택</button>
-            <label class="filebutton">엑셀 / JSON 불러오기<input id="upload" type="file" accept=".json,.xlsx,.xls"></label>
+            <button class="secondary" id="toggleDB" aria-controls="dbPanel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg>DB 테이블 선택</button>
+            <label class="filebutton"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v5h16v-5M12 16V3m-5 5 5-5 5 5"/></svg>엑셀 / JSON 불러오기<input id="upload" type="file" accept=".json,.xlsx,.xls"></label>
           </div>
 
           <div id="excelOptions" hidden>
@@ -168,29 +182,50 @@
             <button id="exitDb" class="secondary">직접 입력으로 전환</button>
           </section>
 
-          <label for="rows">인라인 데이터 <span id="rowCount"></span></label>
-          <textarea id="rows" spellcheck="false" aria-describedby="datahint"></textarea>
-          <p id="datahint" class="hint">집계 데이터 그대로 사용합니다. 입력한 데이터는 실행 시 선택한 Qlik 서버로 전송됩니다.</p>
-          <div class="tablewrap">
-            <table id="dataTable"></table>
+          <div class="viewer-tools">
+            <span id="rowCount" role="status">데이터 없음</span>
+            <button id="viewTable" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z M3 9h18M3 15h18M10 9v12"/></svg>표 보기</button>
+            <button id="editRows" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></svg>JSON 편집</button>
+          </div>
+          <div class="data-view" id="tableView">
+            <div class="fields">
+              <strong>필드 목록</strong>
+              <div id="fields"></div>
+            </div>
+            <div class="tablewrap">
+              <table id="dataTable" aria-label="입력 데이터"></table>
+              <p id="emptyTable">파일을 불러오거나 JSON 편집에서 데이터를 입력하세요.</p>
+            </div>
+          </div>
+          <div id="jsonView" hidden>
+            <label for="rows">인라인 데이터</label>
+            <textarea id="rows" spellcheck="false" aria-describedby="datahint"></textarea>
+          </div>
+          <div class="table-footer">
+            <span id="datahint" class="hint">배포 시 입력한 데이터를 Qlik 서버로 전송합니다.</span>
+            <div id="pager">
+              <button id="pagePrev" aria-label="이전 페이지" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <span id="pageNumber" aria-live="polite">1 / 1</span>
+              <button id="pageNext" aria-label="다음 페이지" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
           </div>
         </div>
         <div class="actions">
           <span id="dataStatus" role="status"></span>
-          <button class="primary" id="finishData">다음 · 자동 구성 →</button>
+          <button class="primary" id="finishData">자동 구성 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
       </section>
 
       <section class="card" id="screen" tabindex="-1" aria-labelledby="screenTitle" hidden>
         <div class="stage-body">
-          <h2 id="screenTitle">자동 구성</h2>
+          <h2 id="screenTitle">보고서 설계</h2>
           <p id="sourceSummary" class="hint"></p>
+          <button class="settings-link textbutton" data-connection="aiSettings">OpenAI 설정</button>
           <label for="prompt">보고서 요청</label>
           <textarea id="prompt" style="height:130px;font:inherit">영역 값 ‘디지털 역량’과 ‘AI·SW 인식’을 각각 다른 시트로 구성해 줘. 지표별로 시점 값 ‘사전’과 ‘사후’의 평균점수를 비교하고 마지막 시트에는 전체 원본을 보여줘.</textarea>
           <p>OpenAI에 요청문, 필드명, 자료형, 행 수와 고유값 개수를 전송합니다. API 요금이 발생할 수 있습니다.</p>
           <label class="remember"><input type="checkbox" id="share">데이터 앞 5행도 포함</label>
-          <br>
-          <button id="analyze" class="primary">GPT로 설계하기</button>
+          <button id="analyze" class="primary">보고서 자동 구성</button>
           <p role="status" id="feedback"></p>
           <div id="preview"></div>
           <details>
@@ -202,19 +237,19 @@
         <div class="actions">
           <button class="secondary" id="backData">← 데이터 정의</button>
           <span id="designStatus" role="status"></span>
-          <button id="finishDesign" class="primary">다음 · 보고서 배포 →</button>
+          <button id="finishDesign" class="primary">보고서 배포 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
       </section>
 
       <section class="card run" id="execution" tabindex="-1" aria-labelledby="executionTitle" hidden>
         <div class="stage-body">
-          <div class="eyebrow">READY TO BUILD</div>
-          <h2 id="executionTitle">보고서 배포</h2>
+          <h2 id="executionTitle">Qlik Sense 앱</h2>
           <p>선택한 서버에서 작업용 앱 생성, QVF 내보내기, 새 앱 가져오기를 순서대로 수행합니다.</p>
           <label for="appName">새 앱 이름</label>
           <input id="appName" value="자동생성_">
           <p class="hint">시트 이름은 설계안에서 수정할 수 있습니다.</p>
           <p class="hint">동일한 이름의 기존 앱은 덮어쓰지 않습니다. 저장한 비밀번호는 현재 Windows 계정에서만 재사용합니다. 구성 JSON에는 포함하지 않습니다.</p>
+          <button class="settings-link textbutton" data-connection="qlikSettings">Qlik 연결 설정</button>
           <p id="message" role="status" aria-live="polite">연동 서버를 확인하고 있습니다.</p>
           <progress id="progress" max="5" value="0" hidden></progress>
           <div id="logs" aria-live="polite"></div>
@@ -235,7 +270,6 @@
         </div>
       </section>
 
-      <footer>Qlik 자연어 보고서 · 로컬 실행 초안 <span>HTTPS 인증서 검증 사용</span></footer>
     </main>
 
     <script src="app.js"></script>

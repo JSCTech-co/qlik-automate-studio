@@ -3,7 +3,8 @@ from pathlib import Path
 from credentials import CredentialStore
 from decimal import Decimal
 from datetime import date,time
-STORE=CredentialStore(Path(__file__).parent/'local-db.bin')
+from credentials import DB_STORE as STORE,api_key
+LEGACY=CredentialStore(Path(__file__).parent/'local-db.bin')
 META="""SELECT t.object_id,s.name+'.'+t.name,s.name,t.name,convert(nvarchar(2000),a.value),
 c.name,ty.name,convert(nvarchar(2000),b.value),coalesce(k.key_ordinal,0)
 FROM sys.tables t JOIN sys.schemas s ON t.schema_id=s.schema_id JOIN sys.columns c ON c.object_id=t.object_id
@@ -58,7 +59,7 @@ def sql(meta,selection):
     return query
 
 def choose(meta,b):
-    key=b.get('key') or os.getenv('OPENAI_API_KEY')
+    key=b.get('key') or os.getenv('OPENAI_API_KEY') or api_key()
     if not key:raise ValueError('OpenAI API 키를 입력하세요.')
     allowed=b.get('ids') or [t['id'] for t in meta['tables']]
     subset=dict(tables=[t for t in meta['tables'] if t['id'] in allowed],links=[l for l in meta['links'] if l['child'] in allowed and l['parent'] in allowed])
@@ -83,8 +84,11 @@ def connect(b):
     h=b['host'];port=int(b['port']);db=b['database'];user=b['user']
     if not re.fullmatch('[a-zA-Z0-9.-]+',h) or not 1<=port<=65535 or not db.strip() or not user.strip():raise ValueError('연결 정보를 확인하세요.')
     scope='https://'+h+':'+str(port)+'/'+db
-    if b['action']=='forget':STORE.set(scope,user,'');return {}
-    pw=b.get('password') or STORE.get(scope,user)
+    if b['action']=='forget':
+        STORE.set(scope,user,'')
+        if LEGACY.path.exists():LEGACY.set(scope,user,'')
+        return {}
+    pw=b.get('password') or STORE.get(scope,user) or LEGACY.get(scope,user)
     if not pw:raise ValueError('DB 비밀번호를 입력하세요. 다른 PC에서는 최초 한 번 필요합니다.')
     with pymssql.connect(h,user,pw,db,port=str(port),login_timeout=8,timeout=25,encryption='require') as conn:
         cur=conn.cursor();meta=catalog(cur)

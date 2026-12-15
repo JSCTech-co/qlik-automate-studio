@@ -10,7 +10,7 @@ import requests
 import websocket
 from requests_ntlm import HttpNtlmAuth
 from charting import definitions, resolve, interpret, row_field
-from credentials import STORE
+from credentials import STORE,import_local_setup,api_key
 from excel_import import import_excel
 
 ROOT = Path(__file__).resolve().parent
@@ -130,6 +130,18 @@ class Qlik:
         if self.ws: self.ws.close()
         self.s.close()
 
+def cleanup_build(q,build,appid,name,jid):
+    target=str(uuid.UUID(str(build)))
+    if target==str(uuid.UUID(str(appid))):
+        raise ValueError('최종 앱 보호')
+    path='/qrs/app/'+target
+    current=q.api('GET',path).json()
+    if (current.get('id','').lower()!=target or current.get('name')!=name+'__build_'+jid[:8]
+            or current.get('published') or current.get('stream')):
+        raise ValueError('임시 앱 정보 불일치')
+    response=q.api('DELETE',path)
+    if response.status_code not in (200,204):raise ValueError('처리 확인 실패')
+
 def run_job(jid,p,factory=Qlik):
     job=JOBS[jid]
     q=None
@@ -178,7 +190,13 @@ def run_job(jid,p,factory=Qlik):
                 raise ValueError('차트 데이터 검증 실패: '+c['title'])
             if 'dbSource' not in p and c['visualization']=='table' and not c['qHyperCubeDef']['qMeasures'] and c['qHyperCubeDef']['qDimensions'][0]['qDef']['qFieldDefs']==[row_field(list(p['rows'][0]))] and cube['qSize']['qcy']!=len(p['rows']):
                 raise ValueError('전체 테이블의 행 수가 원본과 다릅니다: '+c['title'])
-        step(5,'검증 완료. 앱 열기 버튼으로 보고서를 확인하세요.')
+        try:
+            cleanup_build(q,build,appid,name,jid)
+        except Exception:
+            job['cleanupWarning']='최종 앱 검증 완료. 임시 앱을 삭제하지 못했습니다. Qlik 삭제 권한과 앱 상태를 확인하세요.'
+            step(5,job['cleanupWarning'])
+        else:
+            step(5,'임시 앱 삭제 및 검증 완료. 앱 열기 버튼으로 보고서를 확인하세요.')
         job['status']='done'
     except Exception as e:
         job['status']='error'
@@ -199,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host') not in [f'127.0.0.1:{PORT}',f'localhost:{PORT}']: return self.send(403,{'error':'Invalid host'})
-        if self.path=='/api/bootstrap': return self.send(200,{'token':TOKEN})
+        if self.path=='/api/bootstrap': return self.send(200,{'token':TOKEN,'hasApiKey':bool(os.getenv('OPENAI_API_KEY') or api_key())})
         if self.path.startswith('/api/jobs/'):
             with LOCK: j=dict(JOBS.get(self.path.rsplit('/',1)[-1],{}))
             return self.send(200 if j else 404,j)
@@ -245,6 +263,10 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,AttributeError) as e:return self.send(400,{'error':str(e)})
 
 if __name__=='__main__':
+    try:
+        import_local_setup()
+    except Exception:
+        print('인증 정보 이전 실패. Windows 계정과 저장소를 확인하세요.',flush=True)
     httpd = ThreadingHTTPServer(('127.0.0.1',PORT),Handler)
     print(f'Qlik Report Studio: http://127.0.0.1:{PORT}',flush=True)
     if os.environ.get('QLIK_STUDIO_OPEN_BROWSER') == '1':

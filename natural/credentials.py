@@ -64,3 +64,24 @@ class CredentialStore:
             tmp.replace(self.path)
 
 STORE = CredentialStore()
+
+DB_STORE = CredentialStore(STORE.path.with_name('database.bin'))
+API_STORE = CredentialStore(STORE.path.with_name('openai.bin'))
+
+def api_key():
+    return API_STORE.get('https://api.openai.com','responses')
+
+def import_local_setup():
+    # The one-time encrypted setup is provisioned outside the source tree.
+    path = STORE.path.with_name('setup-v1.bin')
+    if not path.exists():
+        return
+    values=json.loads(protect(path.read_bytes(),True))
+    records=[(STORE,os.environ['QLIK_SETUP_SERVER'],os.environ['QLIK_SETUP_USER']),
+             (DB_STORE,os.environ['QLIK_SETUP_DB_SCOPE'],os.environ['QLIK_SETUP_DB_USER']),
+             (API_STORE,'https://api.openai.com','responses')]
+    if len(values)!=len(records): raise ValueError('인증 정보 형식 오류')
+    for (store,host,user),secret in zip(records,values):
+        store.set(host,user,secret)
+        if store.get(host,user)!=secret: raise ValueError('처리 확인 실패')
+    path.unlink(missing_ok=True)

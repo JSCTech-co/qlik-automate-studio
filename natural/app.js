@@ -145,12 +145,39 @@ for (const link of document.querySelectorAll('[data-connection]')) {
   };
 }
 
+
+const reportLayout=$('reportLayout');
+function previewLayout(items=[]){
+  const dashboard=reportLayout.value==='dashboard';
+  $('dashboardPreview').hidden=!dashboard;
+  const grid=$('dashboardGrid');
+  grid.replaceChildren();
+  if(!dashboard)return;
+  const slots=['구성비','기간별 추이','상세 내역','항목별 비교','분석 내역','관리 현황'];
+  const kinds=['donut','line','table','grouped','table','table'];
+  const ready=items.length===14;
+  for(let i=0;i<14;i++){
+    const tile=document.createElement('div');
+    const c=ready?items[i]:null;
+    tile.className=i<4?'primaryMetric':i<8?'summaryMetric':'analysisPanel';
+    const title=document.createElement('strong');
+    title.textContent=c?.title||(i<4?'핵심 지표 '+(i+1):i<8?'요약 '+(i-3):slots[i-8]);
+    title.title=title.textContent;
+    tile.append(title);
+    const icon=document.createElement('span');
+    icon.dataset.kind=c?.kind||(i<8?'kpi':kinds[i-8]);
+    icon.setAttribute('aria-hidden','true');
+    tile.append(icon);
+    grid.append(tile);
+  }
+}
 let plan=null;
-function resetPlan(){plan=null;$('preview').replaceChildren();$('plan').value='';$('feedback').textContent='요청을 작성하고 설계하기를 눌러주세요.'}
+reportLayout.onchange=resetPlan;
+function resetPlan(){plan=null;previewLayout();$('preview').replaceChildren();$('plan').value='';$('feedback').textContent='요청을 작성하고 설계하기를 눌러주세요.'}
 function showPlan(x){
  resetPlan();
  if(!x?.sheets?.length)throw Error('시트가 없습니다.');
- $('appName').value=x.appName;
+ reportLayout.value=x.layout==='dashboard'?'dashboard':'standard';previewLayout(x.sheets[0].charts);$('appName').value=x.appName;
  for(const page of x.sheets){
  const card=document.createElement('div');card.className='chartcard';
  const name=document.createElement('input');name.value=page.name;name.oninput=()=>{page.name=name.value;$('plan').value=JSON.stringify(x,null,2)};card.append(name);
@@ -165,8 +192,8 @@ $('rows').oninput=()=>{table();resetPlan()};$('prompt').oninput=resetPlan;
 $('sample').onclick=()=>loadSample().then(() => $('dataStatus').textContent = '').catch(e=>dataError(e));$('authMode').onchange=()=>{$('cookieFields').hidden=$('authMode').value!=='cookie';$('ntlmFields').hidden=$('authMode').value!=='ntlm'};
 $('revise').onclick=()=>{try{showPlan(JSON.parse($('plan').value))}catch(e){message(e.message,true)}};
 $('analyze').onclick=async()=>{resetPlan();$('analyze').disabled=true;$('feedback').textContent='GPT가 구성을 설계하고 있습니다…';
-try{const input=$('rows').value,request=$('prompt').value;if(!request.trim())throw Error('보고서 요청을 입력하세요.');
-const res=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':token},body:JSON.stringify({prompt:request,rows:rows(),sample:$('share').checked,apiKey:$('apiKey').value.trim(),model:$('model').value.trim()})});const out=await res.json();if(!res.ok)throw Error(out.error);if(input!==$('rows').value||request!==$('prompt').value)throw Error('입력이 변경되어 다시 분석해야 합니다.');showPlan(out.plan)
+try{const input=$('rows').value,request=$('prompt').value,layout=reportLayout.value;if(!request.trim()&&layout!=='dashboard')throw Error('보고서 요청을 입력하세요.');
+const res=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Token':token},body:JSON.stringify({layout,prompt:request,rows:rows(),sample:$('share').checked,apiKey:$('apiKey').value.trim(),model:$('model').value.trim()})});const out=await res.json();if(!res.ok)throw Error(out.error);if(layout!==reportLayout.value||input!==$('rows').value||request!==$('prompt').value)throw Error('입력이 변경되어 다시 분석해야 합니다.');showPlan(out.plan)
 }catch(e){$('feedback').textContent=e.message}finally{$('analyze').disabled=false}};
 let excelFile=null, importBusy=false;
 async function excelRequest(extra={}){

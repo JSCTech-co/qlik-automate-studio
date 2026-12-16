@@ -28,6 +28,7 @@
         <div class="edition">보고서 작성 <span>정형화</span></div>
         <span class="badge" id="connection" role="status">로컬 서버 확인 중</span>
         <div class="server-actions">
+          <a class="secondary" href="../dashboard.html" target="_blank" rel="noopener">대시보드</a>
           <button class="secondary" id="health" type="button">서버 상태 확인</button>
           <button class="primary" id="startServer" type="button" hidden>서버 실행</button>
           <button id="showSettings" class="textbutton" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3m4 0h9M4 17h9m4 0h3M7 5h4v4H7zM13 15h4v4h-4z"/></svg>설정</button>
@@ -221,6 +222,15 @@
           <h2 id="screenTitle">보고서 설계</h2>
           <p id="sourceSummary" class="hint"></p>
           <button class="settings-link textbutton" data-connection="aiSettings">OpenAI 설정</button>
+          <label for="reportLayout">보고서 형식</label>
+          <select id="reportLayout">
+            <option value="standard">기본형 · 2열 배치</option>
+            <option value="dashboard">대시보드형 · 상단 지표 + 3열 × 2행</option>
+          </select>
+          <div id="dashboardPreview" hidden>
+            <p class="hint">한 시트에 핵심 지표 4개와 요약 지표 4개, 차트·표 6개를 배치합니다. 아래 도형은 배치 예시입니다.</p>
+            <div id="dashboardGrid"></div>
+          </div>
           <label for="chartPrompt">보고서 요청</label>
           <textarea id="chartPrompt" placeholder="예: 지역별 매출 합계와 월별 추이를 비교해줘"></textarea>
           <p class="hint">GPT 자동 구성 시 요청문, 필드명, 자료형, 행 수와 고유값 개수를 OpenAI로 전송합니다. API 요금이 발생할 수 있습니다.</p>
@@ -230,7 +240,7 @@
           <div class="sectionhead">
             <div>
               <h2>시트 구성</h2>
-              <p>차트 유형을 선택하고 원하는 내용을 문장으로 설명하세요. 최대 8개 차트를 2열로 배치합니다.</p>
+              <p>차트 유형을 선택하고 원하는 내용을 문장으로 설명하세요. 기본형은 최대 8개, 대시보드형은 KPI 8개와 차트·표 6개 순서로 구성하세요.</p>
             </div>
             <button class="secondary" id="addChart">차트 추가</button>
           </div>

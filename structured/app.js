@@ -147,13 +147,46 @@ for (const link of document.querySelectorAll('[data-connection]')) {
 
 const romanTitles=['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ'];
 function nextChartTitle(){return romanTitles.slice(charts.length).find(t=>!charts.some(c=>c.title===t))||romanTitles.find(t=>!charts.some(c=>c.title===t))||'새 차트';}
-function syncCharts(){$('chartJson').value=JSON.stringify(charts,null,2)}
+
+const reportLayout=$('reportLayout');
+function previewLayout(items=[]){
+  const dashboard=reportLayout.value==='dashboard';
+  $('dashboardPreview').hidden=!dashboard;
+  const grid=$('dashboardGrid');
+  grid.replaceChildren();
+  if(!dashboard)return;
+  const slots=['구성비','기간별 추이','상세 내역','항목별 비교','분석 내역','관리 현황'];
+  const kinds=['donut','line','table','grouped','table','table'];
+  const ready=items.length===14;
+  for(let i=0;i<14;i++){
+    const tile=document.createElement('div');
+    const c=ready?items[i]:null;
+    tile.className=i<4?'primaryMetric':i<8?'summaryMetric':'analysisPanel';
+    const title=document.createElement('strong');
+    title.textContent=c?.title||(i<4?'핵심 지표 '+(i+1):i<8?'요약 '+(i-3):slots[i-8]);
+    title.title=title.textContent;
+    tile.append(title);
+    const icon=document.createElement('span');
+    icon.dataset.kind=c?.kind||(i<8?'kpi':kinds[i-8]);
+    icon.setAttribute('aria-hidden','true');
+    tile.append(icon);
+    grid.append(tile);
+  }
+}
+function chartLimit(){return reportLayout.value==='dashboard'?14:8}
+reportLayout.onchange=()=>{
+  previewLayout(charts);
+  $('chartStatus').textContent='선택한 형식으로 차트를 자동 구성하거나 시트 구성을 직접 조정하세요.';
+};
+function syncCharts(){previewLayout(charts);$('chartJson').value=JSON.stringify(charts,null,2)}
 async function loadSample(){const p=await (await fetch('sample.json')).json();delete p.server;apply(p);showSource('디지털새싹 예제');message('디지털새싹 예제를 불러왔습니다. 인증 정보를 입력한 후 실행하세요.');}
-function apply(p){if(p.rows)sourceMode(p.dbSource,p.script);if(p.rows)$('rows').value=JSON.stringify(p.rows,null,2);if(p.charts)charts=p.charts;for(const [key,id]of [['server','serverUrl'],['appName','appName'],['sheetName','sheetName']])if(p[key]){if(id==='serverUrl' && p[key]!==$(id).value){$(id).value=p[key];$(id).dispatchEvent(new Event('input'))}else $(id).value=p[key]}table();renderCharts();}
-function config(){if(activeSource&&$('loadMode').value!==(activeSource.dbSource.mode||'fk'))throw Error('로드 방식을 변경했습니다. 스크립트를 다시 적용하세요.');return{server:$('serverUrl').value.trim().replace(/\/$/,''),appName:$('appName').value.trim(),sheetName:$('sheetName').value.trim(),...activeSource,rows:rows(),charts:structuredClone(charts)}}
+function apply(p){if(p.rows)sourceMode(p.dbSource,p.script);if(p.rows)$('rows').value=JSON.stringify(p.rows,null,2);if(p.charts){charts=p.charts;reportLayout.value=p.layout||'standard'}for(const [key,id]of [['server','serverUrl'],['appName','appName'],['sheetName','sheetName']])if(p[key]){if(id==='serverUrl' && p[key]!==$(id).value){$(id).value=p[key];$(id).dispatchEvent(new Event('input'))}else $(id).value=p[key]}table();renderCharts();}
+function config(){if(activeSource&&$('loadMode').value!==(activeSource.dbSource.mode||'fk'))throw Error('로드 방식을 변경했습니다. 스크립트를 다시 적용하세요.');if(charts.length>chartLimit())throw Error('기본형은 최대 8개입니다. 자동 구성을 다시 실행하세요.');
+if(reportLayout.value==='dashboard'&&(charts.length!==14||charts.some((c,i)=>(c.kind==='kpi')!==(i<8))))throw Error('대시보드형은 KPI 8개 다음에 차트·표 6개가 필요합니다. 차트 자동 구성을 실행하세요.');
+return{layout:reportLayout.value,server:$('serverUrl').value.trim().replace(/\/$/,''),appName:$('appName').value.trim(),sheetName:$('sheetName').value.trim(),...activeSource,rows:rows(),charts:structuredClone(charts)}}
 $('rows').oninput=table;$('sample').onclick=()=>loadSample().then(() => $('dataStatus').textContent = '').catch(e=>dataError(e));$('authMode').onchange=()=>{$('cookieFields').hidden=$('authMode').value!=='cookie';$('ntlmFields').hidden=$('authMode').value!=='ntlm'};
-$('addChart').onclick=()=>{try{if(charts.length>=8)return message('최대 8개까지 추가할 수 있습니다.',true);charts.push({title:nextChartTitle(),kind:'grouped',description:'',measures:[]});renderCharts()}catch(e){message(e.message,true)}};
-$('applyCharts').onclick=()=>{try{const c=JSON.parse($('chartJson').value);if(!Array.isArray(c)||!c.length||c.length>8||c.some(x=>!Array.isArray(x.measures)))throw Error('1~8개의 차트와 measures 배열을 입력하세요.');charts=c;renderCharts();message('차트 정의를 적용했습니다.')}catch(e){message(e.message,true)}};
+$('addChart').onclick=()=>{try{if(charts.length>=chartLimit())return message('최대 '+chartLimit()+'개까지 추가할 수 있습니다.',true);charts.push({title:nextChartTitle(),kind:'grouped',description:'',measures:[]});renderCharts()}catch(e){message(e.message,true)}};
+$('applyCharts').onclick=()=>{try{const c=JSON.parse($('chartJson').value);if(!Array.isArray(c)||!c.length||c.length>chartLimit()||c.some(x=>!Array.isArray(x.measures)))throw Error('1~'+chartLimit()+'개의 차트와 measures 배열을 입력하세요.');charts=c;renderCharts();message('차트 정의를 적용했습니다.')}catch(e){message(e.message,true)}};
 let excelFile=null, importBusy=false;
 async function excelRequest(extra={}){
  if(!token)throw Error('로컬 연동 서버가 준비된 후 다시 시도하세요.');

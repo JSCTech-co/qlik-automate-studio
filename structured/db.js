@@ -134,20 +134,21 @@ async function dbAction(action){
 for(const el of document.querySelectorAll('[data-db]'))el.onclick=()=>dbAction(el.dataset.db);
 $('dbNeed').oninput=clearSQL;
 $('dbCharts').onclick = async () => {
+  const layout = reportLayout.value;
   const request = $('chartPrompt').value.trim();
   const input = $('rows').value;
   const status = $('chartStatus');
-  if (!request) { status.textContent = '보고서 요청을 입력하세요.'; return; }
+  if (!request && layout!=='dashboard') { status.textContent = '보고서 요청을 입력하세요.'; return; }
   $('dbCharts').disabled = true;
   status.textContent = '차트를 구성하고 있습니다…';
   try {
     const response = await fetch('/api/plan', {
       method:'POST', headers:{'Content-Type':'application/json','X-Studio-Token':token},
-      body:JSON.stringify({rows:rows(),prompt:request,model:$('model').value,apiKey:$('apiKey').value,structured:true})
+      body:JSON.stringify({layout,rows:rows(),prompt:request,model:$('model').value,apiKey:$('apiKey').value,structured:true})
     });
     const result = await response.json();
     if (!response.ok) throw Error(result.error);
-    if (input !== $('rows').value || request !== $('chartPrompt').value.trim()) throw Error('입력이 변경되었습니다. 다시 구성하세요.');
+    if (layout !== reportLayout.value || input !== $('rows').value || request !== $('chartPrompt').value.trim()) throw Error('입력이 변경되었습니다. 다시 구성하세요.');
     charts = result.charts;
     $('appName').value = result.appName;
     $('sheetName').value = result.sheetName;

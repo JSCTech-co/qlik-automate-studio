@@ -232,6 +232,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host') not in [f'127.0.0.1:{PORT}',f'localhost:{PORT}']: return self.send(403,{'error':'Invalid host'})
+        if self.path=='/dashboard.html':
+            return self.send(200,(ROOT.parent/'dashboard.html').read_bytes(),'text/html; charset=utf-8')
         if self.path=='/health.svg':
             # File previews can probe readiness without exposing the bootstrap token.
             return self.send(200,b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>','image/svg+xml')

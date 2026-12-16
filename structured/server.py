@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import requests
 import websocket
 from requests_ntlm import HttpNtlmAuth
-from charting import definitions, resolve, interpret, row_field
+from charting import validate_dashboard, definitions, resolve, interpret, row_field
 from credentials import STORE,import_local_setup,api_key
 from excel_import import import_excel
 
@@ -43,11 +43,14 @@ def validate(p):
             if 'dbSource' not in p and any(c in str(v) for c in ['\r','\n','[',']','$(']):
                 raise ValueError('인라인 값에 줄바꿈, 대괄호, 변수 확장 구문은 사용할 수 없습니다.')
     charts = p.get('charts')
-    if not isinstance(charts,list) or not 1 <= len(charts) <= 8:
-        raise ValueError('차트를 1~8개 정의하세요.')
+    dashboard=p.get('layout')=='dashboard'
+    limit=14 if dashboard else 8
+    if not isinstance(charts,list) or not 1 <= len(charts) <= limit:
+        raise ValueError(f'차트를 1~{limit}개 정의하세요.')
     for i,c in enumerate(charts):
         if not isinstance(c,dict): raise ValueError('차트 정의는 JSON 객체여야 합니다.')
         charts[i] = resolve(rows,c)
+    if dashboard:validate_dashboard(charts)
     return p
 
 def inline(rows):
@@ -234,6 +237,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host') not in [f'127.0.0.1:{PORT}',f'localhost:{PORT}']: return self.send(403,{'error':'Invalid host'})
+        if self.path=='/dashboard.html':
+            return self.send(200,(ROOT.parent/'dashboard.html').read_bytes(),'text/html; charset=utf-8')
         if self.path=='/health.svg':
             # File previews can probe readiness without exposing the bootstrap token.
             return self.send(200,b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>','image/svg+xml')

@@ -1,6 +1,6 @@
 from credentials import api_key
 import os,json,requests
-from charting import TYPES,definitions
+from charting import TYPES,definitions,validate_dashboard
 
 import re
 from datetime import datetime
@@ -83,6 +83,10 @@ def compile_plan(rows,plan):
     pages=[]
     profile_fields_cache=profile_fields(rows)
     if not plan['appName'].strip() or not plan['sheets']:raise ValueError('앱 이름과 시트가 필요합니다.')
+    dashboard=plan.get('layout')=='dashboard'
+    if dashboard:
+        if len(plan['sheets'])!=1:raise ValueError('대시보드형은 한 시트로 구성하세요.')
+        validate_dashboard(plan['sheets'][0]['charts'])
     for i,page in enumerate(plan['sheets']):
         specs=[]
         for item in page['charts']:
@@ -108,7 +112,7 @@ def compile_plan(rows,plan):
             elif kind=='kpi' and dims:raise ValueError('KPI에는 분류를 사용할 수 없습니다.')
             specs.append(spec)
         if not specs or not page['name'].strip():raise ValueError('시트 이름과 차트가 필요합니다.')
-        sheet,charts=definitions(dict(rows=rows,sheetName=page['name'],charts=specs))
+        sheet,charts=definitions(dict(rows=rows,sheetName=page['name'],charts=specs,layout=plan.get('layout')))
         if len(charts)==1 and charts[0]['visualization']=='table':
             sheet['cells'][0]['colspan']=36
             sheet['cells'][0]['bounds']['width']=100
@@ -140,14 +144,25 @@ def suggest(body):
     {"appName":"보고서","sheets":[{"name":"분석","charts":[{"title":"지역별 매출","kind":"grouped","dimensions":["지역"],"measures":[{"field":"매출","aggregation":"Sum","label":"매출 합계","filterField":"","filterValue":""}]}]}]}
     Use exact fields. Select sheet and chart count as needed. Supported kinds grouped/stacked/line/area 1-8 measures, combo 2-8, pie/donut/treemap 1, scatter 2-3, kpi 1-2 no dimensions, table 0-8 measures. For selected columns use dimensions in requested order and measures=[] without inventing counts. Use empty dimensions and measures for all original rows. Use one dimension except KPI, table and treemap can have multiple. Sum Avg Count CountDistinct Min Max. For comparisons filter each measure by one exact value from request or sample. No invented fields. If impossible, return {"question":"clarification in Korean"} instead. No executable code.'''
     instructions+=''' When the user delegates decisions, infer useful dimensions and metrics from field roles and cardinality without asking for field names. For a line use time if available, for bars use a meaningful category. Avoid summing identifiers. Use Count when there is no meaningful numeric measure. For separate line and bar charts return line and grouped, each with exactly one dimension. For a final detail sheet use one table with dimensions=[] and measures=[].'''
-    if body.get('structured'):instructions+=' Use exactly one sheet, at most eight charts and at most one dimension per chart except tables.'
+    dashboard=body.get('layout')=='dashboard'
+    if dashboard:
+        instructions+= """ Dashboard format takes priority over all sheet and chart counts in the request.
+        Produce exactly one sheet with exactly 14 charts in this order:
+        1-4 primary KPI cards (kind kpi, dimensions=[], one measure, optional second for a valid comparison),
+        5-8 compact summary KPIs (kind kpi, dimensions=[], one measure each, very short Korean titles),
+        9 donut for shares, 10 line for trend, 11 detail table, 12 grouped bars, 13 and 14 tables with complementary breakdowns.
+        Use only one dimension per non-table chart except KPIs. Choose useful metrics from available fields.
+        Use Count or CountDistinct for categorical data, never sum IDs. Do not invent dates or thresholds.
+        Keep titles concise. If no specific topic is supplied, infer one from the schema."""
+    elif body.get('structured'):instructions+=' Use exactly one sheet, at most eight charts and at most one dimension per chart except tables.'
     try:
         res=requests.post('https://api.openai.com/v1/responses',headers={'Authorization':'Bearer '+key},json=dict(model=body.get('model') or 'gpt-4.1-mini',store=False,instructions=instructions,input='Return JSON. '+json.dumps(content,ensure_ascii=False),text={'format':{'type':'json_object'}}),timeout=100,allow_redirects=False)
     except requests.RequestException:raise ValueError('OpenAI 연결 실패. 네트워크를 확인하세요.') from None
     if res.status_code!=200:raise ValueError(f'OpenAI HTTP {res.status_code} · 키, 모델 접근 권한 및 사용 한도를 확인하세요.')
     try:
         plan=json.loads(next(c['text'] for o in res.json()['output'] for c in o.get('content',[]) if c['type']=='output_text'))
-        plan=complete(plan,body['prompt'],profile)
+        if not dashboard:plan=complete(plan,body['prompt'],profile)
+        plan['layout']='dashboard' if dashboard else 'standard'
         if plan.get('question'):raise ValueError(plan['question'])
         compile_plan(rows,plan)
         return plan

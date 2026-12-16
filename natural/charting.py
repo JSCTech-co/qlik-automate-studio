@@ -179,7 +179,30 @@ def resolve(rows,c):
         return interpret(rows,c)
     return check_chart(c,list(rows[0]))
 
+def validate_dashboard(charts):
+    if len(charts)!=14 or any((c['kind']=='kpi') != (i<8) for i,c in enumerate(charts)):
+        raise ValueError('대시보드형은 앞에 KPI 8개, 뒤에 차트·표 6개가 필요합니다. 자동 구성을 다시 실행하세요.')
+
+
+def dashboard_cells(charts):
+    cells=[]
+    for i,chart in enumerate(charts):
+        if i<4:
+            x,y,w,h=i*6,0,6,3
+        elif i<8:
+            x,y,w,h=24+(i-4)*3,0,3,3
+        else:
+            row,col=divmod(i-8,3)
+            x,y,w,h=col*12,3+row*12,12,12
+        cells.append(dict(name=chart['qInfo']['qId'],type=chart['visualization'],
+                          col=x,row=y,colspan=w,rowspan=h,
+                          bounds=dict(x=x*100/36,y=y*100/27,width=w*100/36,height=h*100/27)))
+    return cells
+
+
 def definitions(p):
+    dashboard=p.get('layout')=='dashboard'
+    if dashboard:validate_dashboard(p['charts'])
     charts=[]
     for i,source in enumerate(p['charts']):
         c=resolve(p['rows'],source)
@@ -233,4 +256,7 @@ def definitions(p):
     nrows=(len(charts)+1)//2
     cells=[{'name':c['qInfo']['qId'],'type':c['visualization'],'col':(i%2)*18,'row':(i//2)*9,'colspan':18,'rowspan':9,
         'bounds':{'x':(i%2)*50,'y':(i//2)*100/nrows,'width':50,'height':100/nrows}} for i,c in enumerate(charts)]
+    if dashboard:
+        cells=dashboard_cells(charts)
+        nrows=3
     return {'qInfo':{'qId':'report','qType':'sheet'},'qMetaDef':{'title':p['sheetName']},'rank':0,'columns':36,'rows':9*nrows,'gridResolution':'large','qChildListDef':{'qData':{'title':'/title'}},'cells':cells},charts

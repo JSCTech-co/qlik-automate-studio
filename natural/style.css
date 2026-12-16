@@ -237,3 +237,16 @@ progress {width:100%;accent-color:var(--green)}
 #settingsStatus {font-size:13px;color:var(--sub);overflow-wrap:anywhere}
 .settings-save button {flex:none}
 @media(max-width:560px){.settings-save{padding:10px 14px;gap:8px}}
+
+#reportLayout {max-width:380px;margin:4px 0 12px}
+#dashboardPreview {overflow:auto;margin-bottom:14px}
+#dashboardGrid {min-width:640px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;background:#f1f4f5;padding:5px;border-radius:9px}
+#dashboardGrid>div {background:white;border:1px solid #cfd7dd;border-radius:6px;padding:6px;min-width:0;grid-column:span 4}
+#dashboardGrid .primaryMetric {grid-column:span 2}
+#dashboardGrid .summaryMetric {grid-column:span 1;text-align:center}
+#dashboardGrid strong {display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dashboardGrid span {display:block;width:80%;height:45px;margin:7px auto;background:repeating-linear-gradient(90deg,#67cc98 0 5%,#4c82ee 5% 10%,#ffcd38 10% 15%,transparent 15% 20%);clip-path:polygon(0 40%,20% 40%,20% 70%,40% 70%,40% 12%,60% 12%,60% 52%,80% 52%,80% 25%,100% 25%,100% 100%,0 100%)}
+#dashboardGrid span[data-kind=kpi]{clip-path:none;height:8px;width:45%;background:linear-gradient(90deg,#009965 63%,#e7edf0 63%);border-radius:5px}
+#dashboardGrid span[data-kind=table]{width:100%;clip-path:none;background:repeating-linear-gradient(#dfe5eb 0 1px,transparent 1px 9px),repeating-linear-gradient(90deg,#dfe5eb 0 1px,transparent 1px 25%)}
+#dashboardGrid span:is([data-kind=donut],[data-kind=pie]){clip-path:none;width:45px;border-radius:50%;background:radial-gradient(white 47%,transparent 49%),conic-gradient(#f4c949 68%,#e7ebee 68%)}
+#dashboardGrid span:is([data-kind=line],[data-kind=area]){background:#36b87d;clip-path:polygon(0 80%,25% 36%,50% 56%,75% 18%,100% 8%,100% 14%,75% 24%,50% 62%,25% 42%,0 86%)}

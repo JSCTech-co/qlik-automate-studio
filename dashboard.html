@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공장 운영 현황 · Qlik Automation Studio</title>
+<style>
+*{box-sizing:border-box}
+:root{font:13px "Segoe UI","Malgun Gothic",sans-serif;color:#213342;--green:#008560;--line:#dce2e7;--muted:#67778a}
+body{margin:0;background:#eef1f4}
+main{height:100dvh;min-height:700px;padding:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:clamp(78px,10vh,110px) repeat(2,minmax(0,1fr));gap:9px}
+header{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 2.04fr;gap:8px}
+article,section{background:white;border:1px solid #cbd4db;border-radius:9px;min-width:0;overflow:hidden}
+article{display:flex;flex-direction:column;justify-content:space-between;padding:9px 13px}
+h2,h3{margin:0;font-size:clamp(13px, .85vw,16px);letter-spacing:-.45px;font-weight:650}
+h3{font-size:clamp(11px,.8vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small{font-size:11px;color:var(--muted)}
+.metric{display:flex;justify-content:center;align-items:center;gap:12px;flex:1}
+strong{font-size:clamp(22px,1.65vw,32px);font-weight:500;letter-spacing:-.6px;color:#0b2136;font-variant-numeric:tabular-nums}
+.metric span{color:#788699;font-size:16px}
+.metric small,.stats small{display:block;font-size:10px}
+.metric b{font-size:20px;color:#00a56d}
+.metric b.down{color:#18b5df}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0}
+.stats div{text-align:center;border-left:1px dashed #ccd4db}
+.stats div:first-child{border:none}
+.stats strong{font-size:clamp(18px,1.38vw,26px)}
+.stats small{font-size:12px;margin-top:4px}
+section{display:flex;flex-direction:column;padding:10px 14px 7px;gap:8px}
+section.full{position:fixed;inset:10px;z-index:3;box-shadow:0 0 0 100vmax #132b40aa;padding:20px}
+.title,.filters,.tabs,footer{display:flex;align-items:center;gap:6px}
+.title h2{margin-right:auto}
+button,select,input{font:inherit;color:inherit;background:white;min-width:0}
+button,select{cursor:pointer}
+button{border:0;padding:0}
+.tool{color:#74859a;width:25px;height:25px;display:grid;place-items:center;border-radius:4px}
+.tool:hover,button:hover{background:#eaf6f2;color:var(--green)}
+.tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+select,input{flex:1;width:0;padding:3px 7px;font-size:12px;border:1px solid #c8d2db;border-radius:6px;height:27px;max-width:250px}
+:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.tabs{border-bottom:1px solid var(--line);gap:0}
+.tabs button{font-size:12px;padding:7px 12px;border-bottom:2px solid transparent;font-weight:600;color:#5d6d7f}
+.tabs [aria-pressed=true]{border-color:var(--green);color:#006947}
+.view{min-height:0;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#b1bcc8 transparent}
+.plot{height:100%;display:flex;flex-direction:column;align-items:center}
+.plot svg{width:100%;min-height:0;flex:1;max-height:600px}
+.plot text{font-family:inherit;fill:#405369;font-size:12px}
+.plot .number{font-size:26px;fill:#132b40;font-weight:600}
+.legend{display:flex;gap:20px;font-size:11px;margin-top:2px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #e2e7ec;border-right:1px solid #edf0f3;padding:6px 9px}
+th{position:sticky;top:0;background:#f5f7f9;color:#384858}
+th button{background:none;width:100%;text-align:left;font-weight:600}
+th button span{color:#8795a6;float:right;margin-left:6px}
+tbody tr:hover{background:#eaf8f3}
+.good{color:#00855e}.warn{color:#bc6112}
+footer{justify-content:space-between;font-size:10px;color:var(--muted)}
+footer span:last-child{white-space:nowrap}
+.empty{display:grid;place-content:center;height:100%;color:var(--muted)}
+@media(max-width:1150px){main{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:365px;grid-template-rows:auto}header{grid-template-columns:repeat(4,1fr)}.stats{grid-column:1/-1;height:65px}article{min-height:74px}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:5px;gap:6px}header{grid-template-columns:repeat(2,minmax(0,1fr))}section{padding:8px}.filters{flex-wrap:wrap}select,input{flex-basis:38%}.tabs button{font-size:11px;padding:6px}.metric{gap:6px}.stats small{font-size:10px}article{padding:6px}.title h2{font-size:12px}.tool{width:21px}}
+</style>
+</head>
+<body>
+<main aria-label="공장 운영 현황 · 예시 데이터">
+<header></header>
+</main>
+<script>
+const main=document.querySelector('main');
+const kpis=[
+ ['[PSORMS] Safety Walk-through 실시율','1','1','전월','↔'],
+ ['[PSORMS] 안전 회의 실시율','98%','96%','전월','▲'],
+ ['[PSORMS] TRCF','0','0','전일','↔'],
+ ['[ECOS] 일 평균 EII','82.61','83.53','전일','▼']
+];
+document.querySelector('header').innerHTML=kpis.map(([label,n,prev,period,dir])=>
+ '<article><h3>'+label+'</h3><div class="metric"><b class="'+(dir==='▼'?'down':'')+'">'+dir+'</b><strong>'+n+'</strong><span>'+prev+'<small>'+period+' 값</small></span></div></article>').join('')+
+ '<article class="stats">'+[['21','원천 시스템'],['320','수집 테이블'],['405','적재 테이블'],['29.8 GB','데이터 용량']].map(([n,label])=>'<div><strong>'+n+'</strong><small>'+label+'</small></div>').join('')+'</article>';
+const icons={
+ '필터 초기화':'M3 4h14l-6 8v8l-4-2v-6z M16 12l6 6m0-6-6 6',
+ '확대':'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6M4 4l6 6m10-6-6 6m6 10-6-6M4 20l6-6',
+ 'CSV 저장':'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5'
+};
+const seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
+const pad=n=>String(n).padStart(2,'0');
+const teams=['정유1팀','탈황2팀','아로마틱1팀','정유2팀','설비보전팀'];
+const facilities=['1기','2기','4기','6기(R)','6기(O)'];
+const units=['#1 Complex','#2 Complex','#3 Complex'];
+const equipment=seq(90,i=>({
+ 'NO':211+i,'Complex':units[i%3],'설비':facilities[i%5],'구분':['T&I','정기','긴급'][Math.floor(i/5)%3],
+ '팀':teams[(i*3+Math.floor(i/7))%5],'공정':['FRU','#3 RHDS','#1 ARO','#2 CDU','PO'][i%5],
+ '진단일':'2026-'+pad(12-Math.floor(i/18))+'-'+pad(15-i%13),'기기번호':['TG','MK','MR'][i%3]+'-'+(63601+i),
+ '제조사':['ABB','TOSHIBA','HYUNDAI','효성'][i%4],'절연저항':210+(i*37)%120,
+ '상태':i%13===8?'점검 필요':'양호','관리번호':16013429308+i
+}));
+const months=seq(11,i=>pad(i+1)+'월');
+const budget=months.flatMap((월,i)=>teams.map((부서,j)=>({
+ 월,본부:['생산본부','기술본부'][j%2],부문:['정유','화학','설비'][j%3],부서,
+ 예산:100000,집행액:50680+3000*i+1500*j
+})));
+const progress=seq(42,i=>({'날짜':new Date(Date.UTC(2026,10,28+i%7)).toISOString().slice(0,10),
+ '공종':['05.ME','06.EL','07.IC'][Math.floor(i/7)%3],'분야':i<21?'장치':'배관','계획':100,'실적':94+Math.floor(i/7)%3+i%4+(i>=21?1:0)}));
+const leaks=months.flatMap((월,i)=>teams.map((팀,j)=>({
+ 월,팀,공장:facilities[j],대상:14500+500*j,측정:12900+((i*167+j*859)%2500),누출:6+(i*7+j*2)%17
+})));
+const panels=[
+ ['[Budget] OPEX 집행 현황 (천원)',budget,['월','본부','부문','부서'],['2026 OPEX 연간 실적','예산 요약','월간 실적']],
+ ['[TPMS] T&I 진행 현황 (%)',progress,['날짜','공종','분야'],['진행률','일자별 실적']],
+ ['[전기] 고압모터 수리이력',equipment,['Complex','설비','구분','검색'],['목록','공정별 집계']],
+ ['[환경] 공장별 누출 현황 (LDAR)',leaks,['월','공장','팀'],['LDAR 측정 현황','공장별 누출','측정 진행률']],
+ ['[Maintenance] 모터 절연진단 데이터',equipment,['팀','제조사','검색'],['절연진단 이력','저항 추이']],
+ ['[DE] PM 장비 관리',equipment,['진단일','상태','검색'],['장비 목록','상태별 집계']]
+];
+const colors=['#57bd94','#477ff5','#f2bc34'];
+const fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:2});
+const sum=(rows,key)=>rows.reduce((s,r)=>s+r[key],0);
+function group(rows,key,metrics){
+ const groups=new Map();
+ for(const r of rows){
+   if(!groups.has(r[key]))groups.set(r[key],[]);
+   groups.get(r[key]).push(r);
+ }
+ return [...groups].map(([value,list])=>({[key]:value,...metrics(list)}));
+}
+function svg(content,legend=''){
+ return '<div class="plot">'+legend+'<svg viewBox="0 0 540 230" role="img">'+content+'</svg></div>';
+}
+const label=(x,y,value,anchor='middle',cls='')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" class="'+cls+'">'+value+'</text>';
+function gauge(percent){
+ const path='M 175 182 A 110 110 0 1 1 365 182';
+ const arc=color=>'<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="24" pathLength="100" ';
+ return svg(arc('#e9edef')+'/>'+arc('#efc449')+'stroke-dasharray="'+percent+' 100"/>'+
+ label(270,126,percent.toFixed(2)+'%','middle','number')+label(270,150,'예산 집행률')+label(160,208,'0%')+label(380,208,'100%'));
+}
+function chart(rows,key,fields,line=false,percent=false){
+ const max=percent?100:Math.ceil(Math.max(...rows.flatMap(r=>fields.map(f=>r[f])))/4)*4;
+ const step=460/rows.length, x=i=>58+(i+.5)*step, y=n=>193-n/max*166;
+ let body='';
+ for(let i=0;i<=4;i++){
+   const v=i*max/4;
+   body+='<path stroke="#e1e7ec" d="M58 '+y(v)+'h460"/>'+label(51,y(v)+4,fmt(v)+(percent?'%':''),'end');
+ }
+ rows.forEach((r,i)=>body+=label(x(i),216,String(r[key]).replace(/^2026-/,'')));
+ fields.forEach((f,j)=>{
+   const color=colors[line&&j===1?2:j],w=Math.min(38,step*.72/fields.length);
+   if(line)body+='<polyline points="'+rows.map((r,i)=>x(i)+','+y(r[f])).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2"/>';
+   rows.forEach((r,i)=>{
+     const title='<title>'+r[key]+' · '+f+' '+fmt(r[f])+(percent?'%':'')+'</title>';
+     if(line){
+       body+='<circle cx="'+x(i)+'" cy="'+y(r[f])+'" r="4" fill="'+color+'">'+title+'</circle>';
+       if(rows.length<=8)body+=label(x(i),y(r[f])+(j?19:-10),fmt(r[f])+(percent?'%':''));
+     }else body+='<rect x="'+(x(i)+(j-fields.length/2)*w)+'" y="'+y(r[f])+'" width="'+(w-1)+'" height="'+(193-y(r[f]))+'" fill="'+color+'">'+title+'</rect>';
+   });
+ });
+ return svg(body,'<div class="legend">'+fields.map((f,j)=>'<span><i style="background:'+colors[line&&j===1?2:j]+'"></i>'+f+'</span>').join('')+'</div>');
+}
+function display(index,tab,rows){
+ if(!rows.length)return {data:[]};
+ const select=keys=>({data:rows.map(r=>Object.fromEntries(keys.map(k=>[k,r[k]])))});
+ if(index===0){
+   const data=group(rows,tab===1?'본부':'월',list=>({예산:sum(list,'예산'),집행액:sum(list,'집행액')}));
+   if(tab===1)return {data};
+   return {data,graphic:tab===0?gauge(100*sum(rows,'집행액')/sum(rows,'예산')):chart(data,'월',['예산','집행액'])};
+ }
+ if(index===1){
+   const data=group(rows,'날짜',list=>({계획:100,실적:sum(list,'실적')/list.length}));
+   return {data,graphic:tab?'':chart(data,'날짜',['계획','실적'],true,true)};
+ }
+ if(index===2)return tab?{data:group(rows,'공정',list=>({수리건수:list.length}))}:select(['NO','Complex','설비','구분','팀','공정']);
+ if(index===3){
+   const key=tab===1?'공장':'월';
+   const data=group(rows,key,list=>({대상:sum(list,'대상'),측정:sum(list,'측정'),누출:sum(list,'누출'),진행률:100*sum(list,'측정')/sum(list,'대상')}));
+   return {data,graphic:chart(data,key,[['대상','측정'],['누출'],['진행률']][tab],false,tab===2)};
+ }
+ if(index===4){
+   if(!tab)return select(['진단일','설비','팀','기기번호','제조사','절연저항']);
+   const data=group(rows,'진단일',list=>({'평균 저항':sum(list,'절연저항')/list.length})).slice(0,7).reverse();
+   return {data,graphic:chart(data,'진단일',['평균 저항'],true)};
+ }
+ return tab?{data:group(rows,'상태',list=>({장비수:list.length}))}:select(['NO','상태','관리번호','기기번호','설비','팀']);
+}
+function download(name,data){
+ if(!data.length)return;
+ const csv=[Object.keys(data[0]),...data.map(Object.values)].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+ link.download=name+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function toggleFull(panel){
+ const full=panel.classList.toggle('full');
+ panel.querySelector('[title="확대"]').setAttribute('aria-pressed',full);
+ for(const sibling of main.children)if(sibling!==panel)sibling.inert=full;
+}
+document.addEventListener('keydown',e=>{
+ const open=main.querySelector('.full');
+ if(e.key==='Escape'&&open)toggleFull(open);
+});
+panels.forEach(([title,source,filters,tabs],index)=>{
+ const panel=document.createElement('section');
+ panel.innerHTML='<div class="title"><h2>'+title+'</h2>'+Object.entries(icons).map(([name,path])=>'<button class="tool" title="'+name+'" aria-label="'+name+'"><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg></button>').join('')+'</div><div class="filters"></div><div class="tabs"></div><div class="view"></div><footer><span></span><span>샘플 · 2026-12-16</span></footer>';
+ main.append(panel);
+ const view=panel.querySelector('.view'),info=panel.querySelector('footer span');
+ const [clear,expand,save]=panel.querySelectorAll('.tool');
+ let tab=0,sort='',dir=1,shown=[];
+ const inputs=filters.map(key=>{
+   const search=key==='검색',el=document.createElement(search?'input':'select');
+   el.ariaLabel=key;
+   if(search){el.type='search';el.placeholder='검색'}
+   else{
+     el.add(new Option(key+' 전체',''));
+     for(const val of new Set(source.map(r=>r[key])))el.add(new Option(val,val));
+   }
+   el.oninput=render;
+   panel.querySelector('.filters').append(el);
+   return el;
+ });
+ const buttons=tabs.map((name,i)=>{
+   const button=document.createElement('button');
+   button.textContent=name;
+   button.onclick=()=>{tab=i;sort='';render()};
+   panel.querySelector('.tabs').append(button);
+   return button;
+ });
+ function render(){
+   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',tab===i));
+   const rows=source.filter(row=>inputs.every((el,i)=>!el.value||(filters[i]==='검색'?
+    Object.values(row).join(' ').toLowerCase().includes(el.value.trim().toLowerCase()):String(row[filters[i]])===el.value)));
+   const {data,graphic}=display(index,tab,rows);
+   shown=data;save.disabled=!data.length;
+   info.textContent=(index===0&&rows.length?'집행액 '+fmt(sum(rows,'집행액'))+'천원':fmt(rows.length)+'건')+(sort?' · '+sort+(dir===1?' 오름차순':' 내림차순'):'');
+   view.scrollTop=0;
+   if(!data.length){view.innerHTML='<div class="empty">조건에 맞는 데이터가 없습니다.</div>';return}
+   if(graphic){view.innerHTML=graphic;return}
+   const keys=Object.keys(data[0]);
+   if(sort)data.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:a[sort].localeCompare(b[sort],'ko',{numeric:true})));
+   view.innerHTML='<table><thead><tr>'+keys.map(k=>'<th><button>'+k+' <span>'+(sort===k?(dir===1?'↑':'↓'):'↕')+'</span></button></th>').join('')+'</tr></thead><tbody>'+
+    data.map(r=>'<tr>'+keys.map(k=>'<td class="'+(r[k]==='양호'?'good':r[k]==='점검 필요'?'warn':'')+'">'+(['예산','집행액'].includes(k)?fmt(r[k]):r[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+   view.querySelectorAll('th button').forEach((b,i)=>b.onclick=()=>{dir=sort===keys[i]?-dir:1;sort=keys[i];render()});
+ }
+ clear.onclick=()=>{for(const el of inputs)el.value='';sort='';render()};
+ expand.onclick=()=>toggleFull(panel);
+ save.onclick=()=>download(tabs[tab],shown);
+ render();
+});
+</script>
+</body>
+</html>
